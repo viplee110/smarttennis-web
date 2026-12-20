@@ -41,6 +41,14 @@
   td,th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:center}
   .editlink{color:var(--green);font-weight:700;cursor:pointer}
   .done{color:var(--green);font-size:44px;text-align:center}
+  /* 上传步骤 */
+  .bar{height:8px;background:#e6ece9;border-radius:6px;overflow:hidden;margin:12px 0 6px}
+  .bar>div{height:100%;width:0;background:var(--green);transition:width .2s}
+  .uprow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .uprow img,.uprow .noimg{width:84px;height:48px;object-fit:cover;border-radius:6px;background:#dfe5e2;flex:none}
+  .uprow .lab{font-weight:700;font-size:16px;min-width:38px}
+  .uprow .meta{flex:1;font-size:12.5px;color:var(--muted)}
+  .uprow .del{color:#c0392b;font-weight:700;font-size:13px;cursor:pointer;flex:none}
 </style>
 </head>
 <body>
@@ -48,11 +56,24 @@
 <div class="wrap">
 
   <div class="card" id="loginCard">
-    <p style="margin-top:0">请输入您的<b>授权码</b>开始评测。评测约需 30~40 分钟,可中途退出、下次凭码续评。</p>
+    <p style="margin-top:0">请输入您的<b>授权码</b>。上传视频和评分都从这里进。评分一般需要 20~40 分钟,可中途退出、下次凭码续评。</p>
     <input type="text" id="codeInput" placeholder="授权码" autocomplete="off">
     <button class="btn" id="loginBtn">进入评测</button>
     <p class="muted" id="loginMsg"></p>
-    <p class="muted">说明:您将逐条观看正手挥拍视频并打分。视频可反复播放。请凭您的专业判断独立评分——不同片段之间水平差异可能很大,也可能有相似的。</p>
+    <p class="muted">评分说明:您将逐条观看正手挥拍视频并打分。视频可反复播放。请凭您的专业判断独立评分——不同片段之间水平差异可能很大,也可能有相似的。</p>
+  </div>
+
+  <div class="card" id="uploadCard" style="display:none">
+    <h3 style="margin-top:0">上传学员视频</h3>
+    <p style="margin:0 0 4px">一位学员一段,用慢动作模式拍。可以一次选好几段,会按顺序一段一段传。</p>
+    <p class="muted" style="margin:0">选好后手机会先处理一下视频再开始上传,请保持这个页面打开。</p>
+    <input type="file" id="fileInput" accept="video/*" multiple style="display:none">
+    <button class="btn" id="pickBtn">选择视频上传</button>
+    <div id="upProg" style="display:none"><div class="bar"><div id="upBar"></div></div></div>
+    <p class="muted" id="upMsg"></p>
+    <div class="qlabel">已收到 <span id="upCount">0 段</span></div>
+    <div id="upList"></div>
+    <p class="muted" style="margin-bottom:0">每段前面的编号(S01、S02…)就是这位学员的代号,请记下是谁。传错了可以删除重传。全部传完后不用再做什么:片段整理好我们会通知您,还是打开这个页面打分。</p>
   </div>
 
   <div class="card" id="rateCard" style="display:none">
@@ -90,14 +111,16 @@
 
 <script>
 const $=s=>document.querySelector(s);
-let CODE="", CLIPS=[], DONE=new Set(), idx=0, score=0, good=null, t0=0;
+let CODE="", CLIPS=[], DONE=new Set(), idx=0, score=0, good=null, t0=0, MAXMB=0;
 
 function api(p, body){return fetch("/api/coach/"+p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}).then(async r=>{if(!r.ok)throw new Error((await r.json()).detail||r.status);return r.json();});}
 
 $("#loginBtn").onclick=async()=>{
   try{
     const r=await api("login",{code:$("#codeInput").value.trim()});
-    if(!r.ok){$("#loginMsg").textContent=r.reason;return;}
+    if(!r.ok){
+      if(r.stage==="upload"){CODE=$("#codeInput").value.trim();MAXMB=r.max_mb||0;renderUploads(r.uploads||[]);show("uploadCard");return;}
+      $("#loginMsg").textContent=r.reason;return;}
     CODE=$("#codeInput").value.trim(); CLIPS=r.clips; DONE=new Set(r.done);
     if(r.submitted){show("doneCard");return;}
     idx=CLIPS.findIndex(c=>!DONE.has(c)); if(idx<0)idx=0;
@@ -105,7 +128,7 @@ $("#loginBtn").onclick=async()=>{
   }catch(e){$("#loginMsg").textContent="进入失败: "+e.message;}
 };
 
-function show(id){["loginCard","rateCard","sumCard","doneCard"].forEach(c=>$("#"+c).style.display=c===id?"":"none");}
+function show(id){["loginCard","uploadCard","rateCard","sumCard","doneCard"].forEach(c=>$("#"+c).style.display=c===id?"":"none");}
 
 // 1~10 分按钮
 const row=$("#scoreRow");
@@ -172,6 +195,55 @@ $("#submitBtn").onclick=async()=>{
   try{await api("submit",{code:CODE});show("doneCard");}
   catch(e){alert("提交失败: "+e.message);}
 };
+
+// ---------- 上传步骤(评测集就绪之前): 只收视频, 不显示任何分析 ----------
+let UPBUSY=false;
+function fmtDur(s){if(!s)return "";s=Math.round(s);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");}
+function renderUploads(items){
+  $("#upCount").textContent=items.length+" 段";
+  const box=$("#upList");box.innerHTML="";
+  items.forEach(it=>{
+    const row=document.createElement("div");row.className="uprow";
+    const meta=[fmtDur(it.seconds),it.fps?Math.round(it.fps)+" 帧/秒":"",it.mb+" MB"].filter(Boolean).join(" · ");
+    row.innerHTML=(it.thumb?`<img alt="" src="/api/coach/upload_thumb/${it.label}?code=${encodeURIComponent(CODE)}">`:`<div class="noimg"></div>`)+
+      `<div class="lab">${it.label}</div><div class="meta">${meta}</div><div class="del">删除</div>`;
+    row.querySelector(".del").onclick=async()=>{
+      if(UPBUSY||!confirm("删除 "+it.label+" 这一段?"))return;
+      try{renderUploads((await api("upload_delete",{code:CODE,label:it.label})).uploads);}
+      catch(e){alert("删除失败: "+e.message);}
+    };
+    box.appendChild(row);
+  });
+}
+$("#pickBtn").onclick=()=>{if(!UPBUSY)$("#fileInput").click();};
+$("#fileInput").onchange=async()=>{
+  const files=[...$("#fileInput").files];$("#fileInput").value="";
+  if(!files.length)return;
+  UPBUSY=true;$("#pickBtn").disabled=true;$("#upProg").style.display="";
+  let okN=0;
+  for(let i=0;i<files.length;i++){
+    try{if(MAXMB&&files[i].size>MAXMB*1048576)throw new Error("这一段有 "+Math.round(files[i].size/1048576)+" MB,超过上限 "+MAXMB+" MB");
+        const r=await sendOne(files[i],i+1,files.length);renderUploads(r.uploads);okN++;
+        $("#upMsg").textContent=r.label+" 已收到";}
+    catch(e){$("#upMsg").textContent="第 "+(i+1)+" 段没传上: "+e.message+"。"+(okN?"前面 "+okN+" 段已收到,请重新选择剩下的。":"请重新选择。");break;}
+  }
+  if(okN===files.length)$("#upMsg").textContent="这次选的 "+okN+" 段都收到了。";
+  UPBUSY=false;$("#pickBtn").disabled=false;$("#upProg").style.display="none";$("#upBar").style.width="0";
+};
+function sendOne(f,k,n){return new Promise((res,rej)=>{
+  const x=new XMLHttpRequest();x.open("POST","/api/coach/upload");
+  x.setRequestHeader("X-Coach-Code",encodeURIComponent(CODE));
+  x.setRequestHeader("X-File-Name",encodeURIComponent(f.name||"video"));
+  x.setRequestHeader("X-File-Type",f.type||"");
+  x.setRequestHeader("Content-Type","application/octet-stream");
+  x.upload.onprogress=e=>{if(e.lengthComputable){const p=Math.round(100*e.loaded/e.total);
+    $("#upBar").style.width=p+"%";$("#upMsg").textContent=`正在上传第 ${k} / ${n} 段: ${p}%`;}};
+  x.onload=()=>{let r={};try{r=JSON.parse(x.responseText);}catch(_){}
+    (x.status>=200&&x.status<300&&r.ok)?res(r):rej(new Error(r.detail||("服务器返回 "+x.status)));};
+  x.onerror=()=>rej(new Error("网络中断"));
+  x.send(f);
+});}
+window.addEventListener("beforeunload",e=>{if(UPBUSY){e.preventDefault();e.returnValue="";}});
 </script>
 </body>
 </html>
