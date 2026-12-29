@@ -175,7 +175,7 @@ def render_power_transfer(signals: dict, contact_t: float, user_loading_s: float
     note = ("绿区：估计的击球前转体；黄区：击球后转体。与同相位参考样本对照。"
             if cjk else "Green: estimated rotation before contact; amber: after contact.")
     if locked:
-        note = ("※ 前挥帧数有限, 曲线仅供定性看趋势(慢动作可解锁精确数值)。" if cjk
+        note = ("※ 前挥帧数有限，曲线仅供观察相对趋势。" if cjk
                 else "limited frames; qualitative trend only")
     ax.set_xlim(xmin, xmax); ax.set_ylim(-0.05, 1.18)
     ax.set_yticks([]); ax.set_xlabel("挥拍相位 (0=击球)" if cjk else "swing phase (0=contact)", fontsize=9)

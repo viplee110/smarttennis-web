@@ -178,6 +178,9 @@
   #hoopMsg{margin-top:6px}
   #obsHint{padding:6px 0}
   #allowRepeatWrap{padding:10px;background:#fff4df;margin:8px 0;border-radius:8px}
+  #motionTotal{font-size:25px;font-weight:800;line-height:1.25;color:#115b3d;margin:4px 0}
+  #motionEstimate h3{margin-bottom:6px}
+  .shotGrade{display:block;color:#115b3d;font-size:15px;margin:4px 0}
   #motionEstimate{text-align:left;overflow-wrap:anywhere}
   #motionEstimate[hidden]{display:none}
   #motionEstimate summary{cursor:pointer;color:var(--green);padding:12px 0;font-weight:bold}
@@ -218,8 +221,12 @@
     </div>
     <div class="handlabel">拍摄角度</div>
     <select id="cameraView" style="width:100%;padding:10px;border:1px solid #d4e6dc;border-radius:8px;margin-bottom:8px">
-      <option value="unknown">其他 / 不确定</option><option value="side_hitting_arm">持拍手侧面（可比较参考分）</option><option value="front_oblique_45">持拍侧前方约45°（仅二维观察）</option>
+      <option value="" selected disabled>请选择拍摄角度</option>
+      <option value="side_hitting_arm">持拍手侧面 · 五项粗估</option>
+      <option value="front_oblique_45">持拍侧前方约 45° · 试验性粗估</option>
+      <option value="unknown">其他 / 不确定 · 仅有限观察</option>
     </select>
+    <div class="sub" id="viewNote" role="status">请按相机相对球场的位置选择。其他机位只尝试肩髋分离估算和曲线观察。</div>
     <input type="file" id="camInput" accept="video/*" capture="environment">
     <input type="file" id="fileInput" accept="video/*">
     <button class="btn" id="camBtn">📹 现场拍摄</button>
@@ -245,6 +252,7 @@
   <section id="trainingOverview" style="display:none">
     <div class="card">
       <h3>训练录像 · 全程回放</h3>
+      <button id="jumpScores" type="button" class="btn secondary">查看逐拍评分 ↓</button>
       <div id="replayNote" class="sub"></div>
       <div id="replayBox" style="display:none">
         <div class="replaystage"><video id="replayVideo" playsinline preload="metadata" controls></video><canvas id="replayCanvas" style="display:none"></canvas></div>
@@ -266,7 +274,7 @@
         <div class="overviewstat wide"><div class="sub">动作一致性</div><strong id="overviewConsistency" style="font-size:16px">暂未提供</strong><div class="sub">仅显示测量可靠且可比的逐拍指标。</div></div>
       </div>
     </div>
-    <div class="card"><h3>选择一拍</h3><p class="sub" id="evidenceCount"></p><button id="reviewFilter" type="button" class="btn secondary" hidden aria-pressed="false"></button><p class="sub" id="handHint"></p><div id="overviewStatus" class="sub" role="status"></div><div id="overviewShots"></div>
+    <div class="card" id="shotScores"><h3>逐拍评分 · 点击查看详情</h3><p class="sub" id="evidenceCount"></p><button id="reviewFilter" type="button" class="btn secondary" hidden aria-pressed="false"></button><p class="sub" id="handHint"></p><div id="overviewStatus" class="sub" role="status"></div><div id="overviewShots"></div>
       <button type="button" class="btn secondary" id="manualShotBtn">＋ 手动选择漏掉的一拍</button>
       <div id="manualShotPanel" style="display:none">
         <div class="sub">以回放当前时间为中心建立片段。拖动三个帧号可预览原片；确认后只分析一次。</div>
@@ -287,17 +295,19 @@
     </div>
     <div class="card" id="motionEstimate" hidden></div>
     <div class="card">
+      <details id="strictPanel"><summary style="cursor:pointer;font-weight:700;padding:10px 0">严格百分制与证据</summary>
       <div id="scoreLabel" class="sub" style="font-weight:700"></div>
       <div class="scorebar">
         <div class="scorenum" id="score">0<small>/100</small></div>
         <div class="summary" id="summary"></div>
         <div class="sub" id="availableCount" style="margin:10px 0"></div>
       </div>
+      </details>
       <details class="sub" id="referenceInfo" style="margin:10px 0 0;text-align:left">
         <summary style="cursor:pointer;padding:12px 0;font-weight:700">评分依据与适用范围</summary>
         <p>逐帧对比展示德约的正手示范。参考相似度衡量与该样本的接近程度，不能据此判定水平或动作对错。</p>
         <p>本页说明当前版本。参考库为本版内置的德约正手统计，共标记 31 拍。发力顺序和击球前旋转占比各取 19 个有效样本，肩髋分离、手腕前后距离绝对值和相对高度各取 28 个。手腕位置不能代替真实拍球接触点。</p>
-        <p>严格百分制仅持拍侧侧面在触球、可见性和稳定性等条件都满足时显示相应参考分。五项齐全才等权汇总。区间换算和筛选条件由本产品设定，未采用训练手册的技术等级评分。下方训练观察分别列出 USTA 和 LTA 练习来源，供有证据的片段复盘。斜前方等机位可查看二维观察。</p>
+        <p>严格百分制仅持拍侧侧面在触球、可见性和稳定性等条件都满足时显示相应参考分。五项齐全才等权汇总。区间换算和筛选条件由本产品设定，未采用训练手册的技术等级评分。下方训练观察分别列出 USTA 和 LTA 练习来源，供有证据的片段复盘。前 45° 仅试验性粗估，其他机位仅尝试肩髋分离与运动趋势。</p>
       </details>
     </div>
     <div id="draftBanner" role="status" style="display:none"></div>
@@ -433,8 +443,21 @@ async function loadLimits(){
 
   }catch(e){}
 }
+const cameraView=$("#cameraView");
+cameraView.onchange=()=>{
+  $("#viewNote").textContent=({
+    side_hitting_arm:"从持拍手一侧横拍，全身入画。可逐拍估算五项，严格分另列。",
+    front_oblique_45:"从持拍手一侧往球网方向移动约 45°。斜视误差较大，粗估尚未跨机位验证。",
+    unknown:"可跟踪、回放，肩髋清晰时只估算 X-factor。无法给五项总分。"
+  })[cameraView.value]||"请选择拍摄角度。";
+  err.style.display="none";
+};
 analyzeBtn.onclick=async()=>{
   if(!chosen||analyzeBtn.disabled)return;
+  if(!cameraView.value){
+    err.textContent="请先选择拍摄角度。持拍侧拍摄请选择侧面或前方约 45°。";
+    err.style.display="block";cameraView.focus();return;
+  }
   analyzeBtn.disabled=true;
   const started=Date.now();
   const tick=()=>{const seconds=Math.floor((Date.now()-started)/1000);
@@ -464,6 +487,7 @@ function render(d){
   if(session.swings.length>1||(!d.report&&session.swings.length)||(!session.swings.length&&session.token&&session.nFrames>1)){
     prepareReplay(d);
     showOverview();
+    if(session.swings.length===1)openShot(session.swings[0],0);
     return;
   }
   overview.style.display="none";detailNav.style.display="none";
@@ -643,6 +667,19 @@ function speedDescription(s){
   const range=Array.isArray(r)&&r.length===2&&r.every(Number.isFinite)?`（敏感性范围 ${Math.round(r[0])}–${Math.round(r[1])}）`:"";
   return `${quality} ${Math.round(speed)} km/h${range}`;
 }
+$("#jumpScores").onclick=()=>$("#shotScores").scrollIntoView({block:"start"});
+function coarseSummary(d){
+  const m=d?.motion_estimate;
+  if(!m || m.contact!==d.contact || !Array.isArray(m.items) || m.items.length!==5)return null;
+  const scores=m.items.map(x=>Number.isInteger(x?.score)&&x.score>=1&&x.score<=5?x.score:null);
+  const count=scores.filter(x=>x!==null).length;
+  return {count,contact:m.contact,scores,total_25:count===5?scores.reduce((s,x)=>s+x,0):null};
+}
+function gradeText(m){
+  if(!m)return "点开查看评分";
+  if(m.count===5&&Number.isInteger(m.total_25))return "粗估总分 "+m.total_25+" / 25";
+  return m.count?"已估 "+m.count+" / 5 项":"暂缺评分 · 查看原因";
+}
 function showOverview(){
   if(!session||session.restored)return;
   if(session.selected!==null&&applied){
@@ -653,6 +690,9 @@ function showOverview(){
   viewEpoch++;overviewBusy=false;clearDraft();session.selected=null;
   result.style.display="none";overview.style.display="";detailNav.style.display="none";$("#manualShotPanel").style.display="none";$("#manualShotBtn").disabled=!session.token||session.nFrames<2;
   const sw=session.swings, speeds=sw.map(shotSpeed).filter(v=>v!==null).sort((a,b)=>a-b);
+  const previews=sw.map((s,i)=>coarseSummary(session.shotCache.get(i)?.d)||(s.motion_summary?.contact===s.contact?s.motion_summary:null));
+  const complete=previews.filter(m=>m?.count===5).length;
+  $("#jumpScores").textContent=sw.length?"查看 "+sw.length+" 拍评分"+(previews.some(Boolean)?" · "+complete+" 拍五项齐全":"")+" ↓":"手动选择挥拍 ↓";
   const autoCount=sw.filter(s=>!s.manual).length;
   const strong=sw.filter(s=>!s.manual&&s.contact_evidence?.independent_match).length;
   $("#evidenceCount").textContent=session.initial.summary?.racket_scan?"自动候选中 "+strong+" / "+autoCount+" 个有一致的图像证据。其余为估计位置。":"";
@@ -685,7 +725,7 @@ function showOverview(){
   }
   const t=session.initial.training_summary||session.initial.summary||{};
   $("#overviewConsistency").textContent=typeof t.consistency_label==="string"&&t.consistency_label?t.consistency_label:(t.score_state?"暂未提供":"待分析");
-  overviewStatus.textContent=sw.length?"点击「查看这一拍」进入单拍分析":"暂未自动检测到挥拍。请从原片定位触球时间，再手动选择一拍。";
+  overviewStatus.textContent=sw.length?"点击一拍查看五项和动力曲线。总分为德约相似度粗估。":"暂未自动检测到挥拍。请从原片定位触球时间，再手动选择一拍。";
   overviewShots.innerHTML="";
   sw.forEach((s,i)=>{
     const f=document.createElement("button");f.className="overviewshot";f.type="button";
@@ -693,7 +733,8 @@ function showOverview(){
     const info=document.createElement("span");info.className="shotinfo";
     const speed=shotSpeed(s), timing=Number.isFinite(s.contact)?` · ${frameTime(s.contact).toFixed(1)}秒`:"";
     info.textContent=`第${i+1}拍${timing} · ${contactDisplay(s).label}｜球速：${speedDescription(s)}`;
-    const action=document.createElement("span");action.className="shotaction";action.textContent="查看这一拍 ›";
+    const grade=document.createElement("b");grade.className="shotGrade";grade.textContent=gradeText(previews[i]);info.prepend(grade);
+    const action=document.createElement("span");action.className="shotaction";action.textContent="看评分 ›";
     f.appendChild(img);f.appendChild(info);f.appendChild(action);
     f.onclick=()=>openShot(s,i);overviewShots.appendChild(f);
   });
@@ -1047,7 +1088,7 @@ function evidenceRows(d,box,p){
   if(shotSpeed(d)!==null)addEvidenceRow(box,"球速（相机平面估测）",speedDescription(d)+"；阈值/球径假设范围并非置信区间，未校准为真实三维球速。");
   if(d.ball_speed&&shotSpeed(d)===null)addEvidenceRow(box,"球速",d.ball_speed.reason||"暂无可用速度估测。");
   if(p.gate){
-    if(p.gate.hand_conflict)addEvidenceRow(box,"持拍手待确认","请重新选择左右手后分析。自动判断不一致，暂不评分。");
+    if(p.gate.hand_conflict)addEvidenceRow(box,"持拍手待确认","请重新选择左右手后分析。自动判断不一致，依赖持拍手的项目暂缺。");
     if(p.gate.contact_supported===false){
       const e=d.contact_evidence||{};
       const why={scene_boundary:"球路跨越了镜头切换。",outside_segment:"转向点不在所选片段内。",
@@ -1061,8 +1102,8 @@ function evidenceRows(d,box,p){
       const r=m.value_range, sr=m.score_sensitivity_range;
       const hasRange=a=>Array.isArray(a)&&a.length===2&&a.every(Number.isFinite);
       const unit=(d.report.items||[]).find(x=>x.key===m.key)?.unit||"";
-      const status=m.state==="stable"?"稳定参考":hasRange(r)?"观察值波动，暂不评分":"暂无可靠测量";
-      let desc=(m.reason||[]).includes("below_one_frame_resolution")?"发力时差不足一帧，暂不评分":status;
+      const status=m.state==="stable"?"稳定参考":hasRange(r)?"观察值波动，严格分暂缺":"暂无可靠测量";
+      let desc=(m.reason||[]).includes("below_one_frame_resolution")?"发力时差不足一帧，严格分暂缺":status;
       desc+=(hasRange(r)?`；测量敏感性范围 ${r[0]}–${r[1]}${unit}`:"");
       if(m.state==="stable"&&Number.isFinite(m.score_reference_median))desc+=`；参考相似度约 ${m.score_reference_median}/100`+(hasRange(sr)?`（敏感性范围 ${sr[0]}–${sr[1]}）`:"");
       if(m.reason?.includes("incomplete_window"))desc+="；准备或随挥不足，请保留完整动作。";
@@ -1086,7 +1127,7 @@ function frameHint(item){
   if(why.includes("arm")||why.includes("wrist"))return "持拍手臂或躯干在关键时段不可见。";
   if(why.includes("geometry"))return "骨架深度或比例不稳定，暂不能估算。";
   if(why.includes("spread"))return "相邻画面估计变化过大，暂不显示这一项。";
-  if(why.includes("confirm"))return "缺少可靠的触球时刻，暂不能估算。";
+  if(why.includes("confirm"))return "看清触球后可在下方确认画面，无法看清请保留暂缺。";
   return item.hint;
 }
 function renderReview(d, box) {
@@ -1145,31 +1186,37 @@ function renderReview(d, box) {
 function renderMotion(d,p){
   const box=$("#motionEstimate"), m=d.motion_estimate;
   box.replaceChildren();
-  const limited=!!(p.modern&&!p.standard&&m?.trace?.version&&m.count===0);
-  box.hidden=!(((p.standard&&p.gate)||limited)&&m&&m.contact===d.contact&&Array.isArray(m.items)&&m.items.length===5);
+  const grade=coarseSummary(d);
+  box.hidden=!grade;
   contactAdj.classList.remove("reviewZoom");
   $("#keepAutomatic").hidden=true;
   if(box.hidden)return;
   function add(tag,txt,where=box,cls=""){
     const e=document.createElement(tag);e.textContent=txt;e.className=cls;where.appendChild(e);return e;
   }
-  add("h3","五项动作对比 · "+m.count+"/5 项可估");
-  if(limited){
-    add("p","这一机位仅提供二维观察。请从持拍侧正侧面拍下完整挥拍。",box,"sub");
-    const limits=["躯干与手臂在斜视下容易重叠","肩髋转角受透视影响","无法核对前后深度","画面高度仅供二维观察","转体比例未做跨机位验证"];
-    m.items.forEach((item,i)=>{
-      const row=add("div","",box,"motionLine");
-      add("span",item.label,row);add("b","暂缺",row,"motionScore");add("span",limits[i],row,"motionHint");
-    });
-    return;
-  }
+  add("h3","本拍评分 · 德约相似度");
+  const total=add("div",gradeText(grade));total.id="motionTotal";
+  if(grade.count===5 && Array.isArray(m.total_span)&&m.total_span[0]!==m.total_span[1])
+    add("p","各项选帧范围相加约 "+m.total_span.join("–")+" 分。",box,"sub");
+  if(grade.count<5)add("p","只列有依据的单项。缺项不计零，五项齐全再合计。",box,"sub");
+  const view=m.view||d.view_evidence?.view;
+  if(view==="front_oblique_45")add("p","前 45° 为试验性估算，角度会影响模型深度。",box,"sub");
+  if(view==="unknown")add("p","机位未指定。请核对相机位置，重新分析时选择持拍侧面或前 45°。",box,"sub");
   renderReview(d,box);
-  const how=m.source==="manual"?"按你确认的第 "+d.contact+" 帧估算":m.source==="flight"?"用第 "+m.flight_interval.join("–")+" 帧间的球路转向粗估":m.source==="image"?"按图像候选第 "+d.contact+" 帧估算":"按前挥范围暂估";
+  if(!d.contact_review?.prompt&&!session?.restored&&session?.hasSeg&&
+     m.items.some(it=>it.score==null&&it.reason?.length===1&&it.reason[0]==="confirm")){
+    const go=add("button","查看触球画面（可选）",box,"btn secondary");
+    go.type="button";go.id="seeContact";
+    go.onclick=()=>contactAdj.scrollIntoView({block:"center"});
+  }
+  const how=m.source==="manual"?"按你确认的第 "+d.contact+" 帧估算":m.source==="flight"&&Array.isArray(m.flight_interval)?"用第 "+m.flight_interval.join("–")+" 帧间的球路转向粗估":m.source==="image"?"按图像候选第 "+d.contact+" 帧估算":"按前挥范围暂估";
   add("p",how+(m.independent?"。":"。球轨尚未独立证实触球。"),box,"sub");
-  add("p","五档表示与德约样本的相似程度，不评价动作好坏。原帧观测也有单机位误差。",box,"sub");
+  add("p","每项 1–5 档，五项相加满分 25。只表示动作与样本的相似程度。",box,"sub");
   for(const item of m.items){
     const row=add("div","",box,"motionLine");
-    add("span",item.label,row);
+    const title=item.key==="xfactor_magnitude"?"X-factor · 肩髋分离":
+      item.key==="seq_lead"&&item.modes?.includes("close_peaks")?"躯干与手臂 · 峰值重叠趋势":item.label;
+    add("span",title,row);
     const ok=Number.isInteger(item.score)&&item.score>=1&&item.score<=5;
     add("b",ok?item.score+" / 5":"暂缺",row,"motionScore");
     if(!ok){
@@ -1181,9 +1228,11 @@ function renderMotion(d,p){
         notes.push("可见 "+a.raw_count+"/"+a.span_frames+" 帧");
         notes.push(item.confidence==="medium"?"中等把握":"把握较低");
       }
-      if(item.span[0]!==item.span[1])notes.push("约 "+item.span[0]+"–"+item.span[1]+" 档");
+      if(item.key==="xfactor_magnitude"&&Array.isArray(item.range)&&item.range.length===2)
+        notes.push("约 "+item.range.map(x=>Math.round(x)).join("–")+"°");
+      if(Array.isArray(item.span)&&item.span[0]!==item.span[1])notes.push("约 "+item.span[0]+"–"+item.span[1]+" 档");
       add("span",notes.join(" · "),row,"motionHint");
-      const why={sparse:"局部有缺失，采用可见帧的中位数",extended:"已补看相邻原帧",partial:"片头或片尾略短，只按已拍到的部分估算",
+      const why={camera_estimate:"拍摄角度会影响估计",short_phase:"前挥较短，按连续可见的动作窗口估算",sensitive:"选帧较敏感，已列出变化范围",sparse:"局部有缺失，采用可见帧的中位数",extended:"已补看相邻原帧",partial:"片头或片尾略短，只按已拍到的部分估算",
         close_peaks:"两组峰值接近，无法分清谁先发力",axis_check:"按画面核对模型投影，深度仍有误差",
         fast_height:"手腕正快速升降，相差一帧可能改变档位"};
       const reasons=(item.modes||[]).map(x=>why[x]).filter(Boolean);
@@ -1193,7 +1242,7 @@ function renderMotion(d,p){
   }
   const more=add("details","",box,"sub");
   add("summary","这些分数怎么算？",more);
-  if(m.trace?.pts_s){
+  if(m.trace?.pts_s&&Array.isArray(m.bounds)){
     const save=add("button","下载本拍诊断（不含视频）",more);
     save.id="exportTrace";save.type="button";save.style.minHeight="44px";
     save.onclick=()=>{
@@ -1218,31 +1267,32 @@ function paint(d){
   renderMotion(d,p);
   $("#availableCount").textContent=Number.isInteger(d.available_2d)?"二维可看 "+d.available_2d+" / 5 项　·　严格参考分可用 "+(p.gate?.stable_count||0)+" / 5 项":"";
   $("#obsHint").textContent=Array.isArray(d.observation_bounds)?"本次分析用第 "+d.observation_bounds.join("–")+" 帧。收短片尾会保留原始准备区，修改起点会重新确定准备区。":"";
+  $("#strictPanel").open=score!==null;
   $("#score").style.display=score===null?"none":"";
   $("#score").innerHTML=score===null?"":score+'<small>/100</small>';
-  $("#scoreLabel").textContent=p.modern?(p.standard?"德约参考相似度 · 严格百分制":"当前机位 · 二维观察"):"";
+  $("#scoreLabel").textContent=p.modern?(p.standard?"德约参考相似度 · 严格百分制":"当前机位 · 无严格分"):"";
   const ready=p.gate?.metrics?.filter(m=>m.state==="stable"&&Number.isFinite(m.score_reference_median)).length;
   const countLabel=Number.isInteger(ready)?"严格比较 "+ready+" / "+p.gate.metrics.length+" 项。":"";
   $("#summary").textContent=p.modern?(p.standard?countLabel+"单机位估计有误差，稳定仅表示选帧附近变化较小，不代表技术水平。"+(score===null?" 严格综合分暂不提供。":Array.isArray(p.gate?.overall_reference_range)?` 综合参考范围 ${p.gate.overall_reference_range[0]}–${p.gate.overall_reference_range[1]}。`:""):"当前机位尚未验证，不提供技术综合分或确定的纠错结论。可查看逐帧画面和有支持的二维观察项目。"):d.report.summary;
-  if(p.gate?.hand_conflict)$("#summary").textContent="持拍手判断不一致，请重新分析并指定左右手，暂不评分。";
+  if(p.gate?.hand_conflict)$("#summary").textContent="持拍手判断不一致，请重新分析并指定左右手，严格分暂缺。";
   const evidence=d.view_evidence?.metrics||[];
   const observable=name=>evidence.some(m=>m.metric===name&&m.state==="available_2d");
   const clockUnreliable=["variable","unknown"].includes(d.clock_state);
   const overlayReady=!p.modern||(p.standard&&observable("肩髋运动（图像平面）")&&observable("手腕轨迹（图像平面）"));
   const incomplete=p.gate?.metrics.some(m=>m.reason?.includes("incomplete_window")||m.reason?.includes("local_visibility_gap"));
-  const curveReady=overlayReady&&!clockUnreliable&&!incomplete&&!p.gate?.hand_conflict&&p.gate?.contact_supported!==false;
+  const support=d.curve_support;
+  const curveReady=support?support.available===true:overlayReady&&!clockUnreliable&&!incomplete&&!p.gate?.hand_conflict&&p.gate?.contact_supported!==false;
+  const advancedReady=support?support.kinetic_available===true:curveReady;
   $("#legacyCurveCard").style.display="";
   $("#legacyScrubCurve").style.display="";
-  $("#curveIntro").textContent=p.modern?(curveReady?"横轴为相对击球的挥拍相位，实线=你，虚线=德约。根据当前视频估计的运动时序，仅作动作观察。":clockUnreliable?"视频时间戳不均匀或无法核验，暂不显示精细动力链时序。":"当前机位或关节可见性不足。建议持拍手侧面、全身入画后查看完整动力链曲线。"):"横轴=挥拍相位（0=击球，-1=前挥起点），DTW 对齐。实线=你，虚线=德约；看各色高峰的先后。";
-  $("#chartImg").style.display=curveReady&&d.kinetic_chart?"":"none";
-  $("#scrubCurveTitle").textContent=curveReady?"发力传递曲线：绿线随滑杆移动":"发力传递曲线：当前画面不足以估计";
-  $("#scrubCurveIntro").textContent=p.modern?(curveReady?"绿=身体(髋+肩)，红=手臂(腕)。实线=你，虚线=德约；对照相位与运动峰值，非实测力矩或标准动作判定。":"请使用持拍手一侧侧面拍摄，全身及持拍手入画。"):"绿=身体(髋+肩)，红=手臂(腕)；实线=你，虚线=德约，拖动滑杆观察两者运动时序。";
+  const trend=support?.reason||(curveReady?"按所选帧对齐，仅比较运动趋势。":"这份记录缺少曲线依据，请用原片重新分析。");
+  $("#legacyCurveCard details").open=advancedReady&&!!d.kinetic_chart;
+  $("#curveIntro").textContent=advancedReady?"实线是你，虚线是德约。0 为所选帧，−1 为前挥起点。"+trend:(support?.kinetic_reason||trend);
+  $("#chartImg").style.display=advancedReady&&d.kinetic_chart?"":"none";
+  $("#scrubCurveTitle").textContent=curveReady?"发力传递曲线 · 竖线跟随滑杆":"发力传递曲线暂不可用";
+  $("#scrubCurveIntro").textContent=(curveReady?"绿线为髋肩，红线为手腕。实线是你，虚线是德约。":"")+trend;
   $("#scrubMini").style.display=curveReady&&d.sequence_chart?"":"none";
   $("#scrubIntro").textContent=p.modern?"可对照 21 个估计相位，闪电标记为当前选择的触球位置（第 14 格）。缺少的相位留空。":"拖滑杆，你和德约按同一挥拍相位同步逐帧——引拍↔引拍、击球↔击球已对齐。亲眼看两人每个阶段的差别。";
-  if(!curveReady&&p.standard&&!clockUnreliable){
-    const note=incomplete?"片段不完整或关键关节受遮挡，暂不显示发力曲线。":"触球或持拍手证据不足，暂不显示发力曲线。";
-    $("#curveIntro").textContent=note; $("#scrubCurveIntro").textContent=note;
-  }
   if(clockUnreliable||d.seq_warn){$("#seqWarnText").textContent=clockUnreliable?"视频时间戳不均匀或不可核验；保留逐帧对比，暂不展示精细发力时序和球速。":d.seq_warn; $("#seqWarn").style.display="";}
   else $("#seqWarn").style.display="none";
   if(d.user_contact){$("#userContactImg").src=d.user_contact;
@@ -1255,7 +1305,7 @@ function paint(d){
   $("#contactCaption").textContent=cLabel?"你的当前选定画面与德约参考，黄线为估计骨架。单帧画面不能独立证实触球。":"你与德约的击球定格，黄线为识别到的骨架。";
   const q=d.contact_evidence?.local_turn;
   if(q?.state==="turn_preview"&&d.contact_evidence.state!=="user_selected"&&q.frame===d.contact){
-    if(q.method==="two_flights"){
+    if(q.method==="two_flights"&&Array.isArray(q.interval)&&q.interval.length===2){
       const obs=q.observed_center?"所选帧有球点候选。":"所选帧缺少球点，仅用前后球路估计时间，未补画球。";
       const rim=q.rim?.status==="near_rim"?"有附近拍框候选。":"未核实拍面。";
       $("#contactCaption").textContent="前后球路在第 "+q.interval.join("–")+" 帧附近转向。"+obs+rim;
@@ -1264,7 +1314,7 @@ function paint(d){
   if(d.contact_has_pose===false)$("#contactCaption").textContent="选定帧未识别到骨架，保留该帧原画。";
   $("#overlayHeading").textContent=cLabel?"影子对比（"+cLabel.phase+"）":"影子对比（击球瞬间）";
   cstatus.textContent=(cLabel?cLabel.label:"当前击球帧")+"：第 "+d.contact+" 帧";
-  $("#chartImg").src=d.kinetic_chart;
+  if(advancedReady&&d.kinetic_chart)$("#chartImg").src=d.kinetic_chart;else $("#chartImg").removeAttribute("src");
   $("#overlayCard").style.display="";
   $("#overlayIntro").textContent=p.modern?(overlayReady&&d.shadow_overlay?"蓝=你，橙=德约。模型估计姿态、视角归一化后的叠加示意；拍摄角度和遮挡仍会影响结果。":"当前机位或关节可见性不足，重新选择侧面全身视频可查看影子叠加。"):"蓝=你，橙=德约。按估计姿态与身材归一化后叠加。";
   if(d.shadow_overlay&&overlayReady){$("#overlayImg").src=d.shadow_overlay;$("#overlayImg").style.display="";}
@@ -1275,7 +1325,7 @@ function paint(d){
   const scrubCard=$("#scrubCard"), slr=$("#scrubSlider"), seqLine2=$("#seqLine2");
   if(su.length || sd.length){
     scrubCard.style.display="";
-    if(d.sequence_chart)$("#scrubMini").src=d.sequence_chart;   // 滑杆正下方的小时间轴(同屏可见)
+    if(curveReady&&d.sequence_chart)$("#scrubMini").src=d.sequence_chart;else $("#scrubMini").removeAttribute("src");   // 滑杆正下方的小时间轴(同屏可见)
     slr.max=Math.max(su.length,sd.length)-1;
     let ci=0,best=9; sp.forEach((v,i)=>{if(Math.abs(v)<best){best=Math.abs(v);ci=i;}});
     slr.value=ci;
@@ -1334,8 +1384,8 @@ function paint(d){
   const displayedItems=d.report.items||[];
   displayedItems.forEach(it=>{
     const gm=p.modern?p.gate?.metrics.find(m=>m.key===it.key):null;
-    if(p.modern&&(!gm||!Number.isFinite(gm.value_median))){addEvidenceRow(box,modernMetricLabel(it.key,it.label||it.key||"参考指标"),"当前数据不足，暂无可靠比较。");return;}
-    if(p.modern)it={...it,label:modernMetricLabel(it.key,it.label),value:gm.value_median,score:gm.score_reference_median,locked:false,status:gm.reference_direction,tip:gm.advice_note|| (gm.state==="stable"?"当前观察与德约参考样本比较；请结合上方逐帧画面。":"该项测量波动，区间仅供观察，暂不评分。")};
+    if(p.modern&&(!gm||!Number.isFinite(gm.value_median))){addEvidenceRow(box,modernMetricLabel(it.key,it.label||it.key||"参考指标"),"证据不足，暂无严格百分制比较。");return;}
+    if(p.modern)it={...it,label:modernMetricLabel(it.key,it.label),value:gm.value_median,score:gm.score_reference_median,locked:false,status:gm.reference_direction,tip:gm.advice_note|| (gm.state==="stable"?"当前观察与德约参考样本比较；请结合上方逐帧画面。":"测量有波动，区间供观察，严格分暂缺。")};
     // 区间可视化范围：留出边距
     const span=Math.max(it.band_hi-it.band_lo,1e-6);
     const lo=it.band_lo-span*0.8, hi=it.band_hi+span*0.8, rng=hi-lo;
@@ -1433,6 +1483,9 @@ async function renderHistory(){
     div.innerHTML=`<img src="${e.thumb||''}" alt="历史"><div class="histmeta">`+
       `<div class="hs">${e.score!=null&&(!e.d?.score_state||shownReferenceScore(e.d)!==null)?e.score+'<small>/100</small>':'—'}</div>`+
       `<div class="ht">${e.label||''} · 击球第${e.contact}帧 · ${_ago(e.savedAt)}</div></div><div class="harrow">›</div>`;
+    const summary=coarseSummary(e.d);
+    if(summary)div.querySelector(".hs").textContent=gradeText(summary);
+    else if(e.d?.score_state&&shownReferenceScore(e.d)===null)div.querySelector(".hs").textContent="旧记录 · 查看详情";
     div.onclick=()=>openHistory(e.id);
     wrap.appendChild(div);
   });
@@ -1452,7 +1505,7 @@ async function openHistory(id){
     $("#restoredNote").style.display="";
     uploadCard.style.display="none"; $("#historyCard").style.display="none"; result.style.display="block";
     window.scrollTo({top:0,behavior:"smooth"});
-  }catch(err){ _restoring=false; }
+  }catch(error){ _restoring=false;$("#err").textContent="历史记录不完整，请重新分析原片。";$("#err").style.display="block"; }
 }
 renderHistory();
 loadLimits();

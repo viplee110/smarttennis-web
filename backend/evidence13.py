@@ -6,12 +6,12 @@ from short_gap import repair, _observed
 from score_gate import coverage
 from diagnose import ORDER
 
-VERSION='R13.1-daylight'
+VERSION='R13.2-phase-estimate'
 CORE=[11,12,23,24]
 # Engineering limits for the coarse branch only. Not clinical or coaching cutoffs.
 LIMITS=dict(seam_seconds=.15, max_deficit_s=.105, min_extent=.90, max_projection_error=.30,
             max_abs_hip_axis_cos=.6, max_gap_frames=2, min_joint_visibility=.60,
-            max_gap_s=.0401, max_fill_fraction=.10, order_radius_frames=1, max_bin_span=1,
+            max_gap_s=.0401, max_fill_fraction=.10, order_radius_frames=1, max_bin_span=1, coarse_anchor_span=2, coarse_min_pre_s=.5, coarse_min_fps=24,
             timing_min_fps=30, turnover_radius_s=.05)
 
 def requested(t,start,fps):
@@ -34,7 +34,7 @@ def continuous(fs,a,b,hand,fps):
 def reserve(sess,result,auto):
     """Only consume unused continuous source frames. Never move the cut, the contact, or the strict gate."""
     lm=sess['landmarks']; fs=lm['frames']; old=list(result['observation_bounds'])
-    if (not auto or sess.get('view')!='side_hitting_arm' or
+    if (not auto or sess.get('view') not in ('side_hitting_arm','front_oblique_45') or
             lm.get('presentation_clock',{}).get('state')!='uniform'):return old
     c=result['contact'];s=result['motion_start'];fps=float(lm['fps'])
     cur=sess.get('swings',[])
@@ -54,8 +54,9 @@ def reserve(sess,result,auto):
         p=cur[i+1];ceil=min(ceil,p['search_lo']-1,p['swing_start']-1,(p['search_lo']+hi)//2)
     # Midpoint of the unused interval divides it even when both neighbours request more evidence.
     step=round(fps*LIMITS['seam_seconds'])
-    need=min(requested(t,s,fps)[0] for t in (c-1,c,c+1))
-    tail=max(requested(t,s,fps)[1] for t in (c-1,c,c+1))
+    radius=max(1,math.ceil(.05*fps)) if not (result.get('contact_evidence') or {}).get('independent_match') else 1
+    need=min(requested(t,s,fps)[0] for t in (c-radius,c,c+radius))
+    tail=max(requested(t,s,fps)[1] for t in (c-radius,c,c+radius))
     a=max(need,floor,lo-step);b=min(tail,ceil,hi+step)
     if a<lo and continuous(fs,a,min(lo+2,hi),result['hand'],fps):lo=int(a)
     if b>hi and continuous(fs,max(hi-2,lo),b,result['hand'],fps):hi=int(b)

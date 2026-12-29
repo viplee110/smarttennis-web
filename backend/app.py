@@ -28,6 +28,7 @@ import pose_roi
 from experimental import local_candidates
 import score_gate
 import motion_estimate
+import curve_support
 import evidence13
 import selective_review
 import training_principles
@@ -220,15 +221,7 @@ def _build_result(landmarks: dict, video_path: str, hand: str,
     report = diagnose.diagnose(res["metrics"], REFERENCE,
                                loading_frames=res.get("loading_frames"))
     ref = REFERENCE["reference"]
-    chart = shadow.render_kinetic_chart(
-        res["signals"], res["metrics"]["contact_t"], ref.get("ideal_curve"),
-        user_loading_s=res.get("loading_s", 0.0))
-    # 极简发力时间轴 (主视觉, 比5曲线直观)
-    # 发力传递双曲线(替代五点散点: 精细五环节先后在本分辨率下连职业都测不准, 已退役)
-    seq_chart = shadow.render_power_transfer(
-        res["signals"], res["metrics"]["contact_t"], res.get("loading_s", 1.0),
-        ref.get("ideal_curve"),
-        locked=res.get("loading_frames", 99) < diagnose.TIMING_MIN_LOADING)
+    chart,seq_chart=curve_support.render(landmarks,res,ref.get('ideal_curve'))
 
     contact_idx = int(res["contact"])
     contact_pose = landmarks["frames"][contact_idx].get("img")
@@ -553,6 +546,11 @@ async def analyze(video: UploadFile = File(...), hand: str = Form("auto"),
              "score_state":"reference_only_pending_view_validation","note":"候选挥拍，需人工核实；没有可信球速时留空"}
     sess["summaries"]=summaries
     sess["summary"]=summary
+    # No second video decode or detail chart generation for overview grades.
+    for row in summaries:
+        row["motion_summary"] = _preview_motion(sess, row)
+    timings["motion_summary_s"]=time.monotonic()-t
+    t=time.monotonic()
     cand_thumbs=_frame_thumbs(path,[s["contact"] for s in swings])
     for row in summaries: row["thumb"]=cand_thumbs.get(str(row["contact"]))
     if summary_only:
@@ -590,6 +588,28 @@ async def analyze(video: UploadFile = File(...), hand: str = Form("auto"),
     return JSONResponse(result)
 
 
+def _motion_summary(m):
+    return dict(contact=m["contact"],count=m["count"],total_25=m["total_25"],
+                total_span=m["total_span"],scores=[x["score"] for x in m["items"]])
+
+
+def _preview_motion(sess,row):
+    """Use the exact automatic bounds and pose evidence used when opening a shot."""
+    lo,c,hi=row['swing_start'],row['contact'],row['end']
+    bounds=_automatic_observation_bounds(sess,(lo,hi))
+    if not bounds or not lo<c<hi:return None
+    try:
+        gate=_score_evidence(sess,(lo,hi),c,row,bounds)
+        stub=dict(motion_start=lo,contact=c,observation_bounds=bounds,hand=sess['real_hand'],
+                  contact_evidence=row['contact_evidence'])
+        m=motion_estimate.estimate(sess['landmarks'],stub['hand'],sess['view'],c,lo,bounds,
+            row['contact_evidence'],gate,REFERENCE,extra=evidence13.reserve(sess,stub,True))
+        return _motion_summary(m)
+    except (ArithmeticError,IndexError,KeyError,RuntimeError,TypeError,ValueError):
+        # A malformed candidate must not suppress playback of the other shots.
+        return None
+
+
 def _add_training(sess,result,auto=False):
     lm=sess["landmarks"]
     gate=result["score_evidence"]
@@ -597,6 +617,7 @@ def _add_training(sess,result,auto=False):
     result["motion_estimate"]=motion_estimate.estimate(
         lm, result["hand"], sess["view"], result["contact"], result["motion_start"],
         result["observation_bounds"], result.get("contact_evidence") or {}, gate, REFERENCE,extra=coarse)
+    result["curve_support"]=curve_support.assess(sess,result)
     result["training"]=training_principles.describe(result.get("observations_2d",[]),gate,
         result["observation_bounds"],result["contact"],lm["fps"],sess["real_hand"],lm["frames"],sess["view"])
     result["available_2d"]=sum(m.get("state")=="observed_2d" for m in result.get("observations_2d",[]))
@@ -684,7 +705,7 @@ def _score_evidence(sess,seg,contact,e,observation_bounds=None):
     result["contact_supported"]=verified
     result["hand_conflict"]=conflict
     if not verified:
-        result["view_note"]="当前触球位置缺少一致的独立图像证据，仍可逐帧观察，暂不评分。"
+        result["view_note"]="当前触球位置缺少一致的独立图像证据，请查看动作粗估和逐帧对比，严格分暂缺。"
         for metric in result["metrics"]:
             if "contact_evidence_unconfirmed" not in metric["reason"]:metric["reason"].append("contact_evidence_unconfirmed")
     cache[key]=result
@@ -767,6 +788,8 @@ async def recompute(token: str = Form(...), contact: int = Form(-1),
         sess["summary"].update(speed_samples=len(vals),speed_range_kmh=[min(vals),max(vals)] if vals else None)
     _guard_report(result)
     _add_training(sess,result,bool(keep_auto and obs_bounds))
+    if contact_override is not None and shot>=0 and seg is not None:
+        sess["summaries"][shot]["motion_summary"]=_motion_summary(result["motion_estimate"])
     selective_review.attach(sess,result,REFERENCE,seg if keep_auto and obs_bounds else None)
     result.update(swings=sess.get("summaries",[]),summary=sess.get("summary",{}))
     return JSONResponse(result)

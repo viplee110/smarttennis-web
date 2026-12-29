@@ -7,9 +7,9 @@ import kinetic_chain as kc
 from diagnose import ORDER, TIMING_MIN_LOADING, _acceptable
 from score_gate import coverage, window_issues
 
-NAMES=['躯干与手臂的运动先后','肩髋分离幅度','手腕离髋前后距离（绝对值）','手腕相对髋部高度','所选帧前的转体占比']
+NAMES=['躯干与手臂的运动先后','X-factor · 肩髋分离幅度','手腕离髋前后距离（绝对值）','手腕相对髋部高度','所选帧前的转体占比']
 HINTS={
- 'view':'请从持拍手一侧正侧面拍完整动作，斜前方暂只显示二维观察。',
+ 'view':'请指定持拍侧面或前方约 45°。其他机位仅在肩髋清晰时估算分离幅度。',
  'hand':'持拍手不一致，请指定左右手重新分析。',
  'time':'时间戳不可靠，无法比较动作时序。',
  'motion':'该处没有足够的前挥运动证据，请核对挥拍片段和所选帧。',
@@ -60,14 +60,18 @@ def motion_check(fs,left,right,c,fps,wr):
 def estimate(lm,hand,view,c,start,bounds,evidence,gate,reference,*,extra=None):
     raw=lm;old=list(bounds);bounds=list(extra or old)
     ledger=[];windows=[]
-    if (view=='side_hitting_arm' and hand in ('R','L') and not gate.get('hand_conflict')
+    if (view in ('side_hitting_arm','front_oblique_45') and hand in ('R','L') and not gate.get('hand_conflict')
         and 0<=bounds[0]<=start<c<bounds[1]<len(lm['frames']) and lm.get('presentation_clock',{}).get('state')=='uniform'):
         lm,ledger=audit.local_copy(lm,hand,bounds)
     for e in ledger:
         point=lm["frames"][e["frame"]];j=e["joint"]
         e.update(value_world=point["world"][j],value_img=point["img"][j][:3])
     out=_calculate(lm,hand,view,c,start,bounds,evidence,gate,reference,raw,windows,old,ledger)
-    return audit.provenance(out,raw,hand,reference,evidence,old,ledger,windows)
+    out=audit.provenance(out,raw,hand,reference,evidence,old,ledger,windows)
+    items=out['items']
+    out['total_25']=sum(r['score'] for r in items) if out['count']==5 else None
+    out['total_span']=[sum(r['span'][i] for r in items) for i in (0,1)] if out['count']==5 else None
+    return out
 
 def _calculate(lm,hand,view,c,start,bounds,evidence,gate,reference,raw,windows,old,ledger):
     rows=[dict(key=k,label=n,score=None,reason=[],hint='') for k,n in zip(ORDER,NAMES)]
@@ -90,8 +94,14 @@ def _calculate(lm,hand,view,c,start,bounds,evidence,gate,reference,raw,windows,o
             if reason not in rows[i]['reason']:rows[i]['reason'].append(reason)
             if not rows[i]['hint']:rows[i]['hint']=HINTS[reason]
         return result
-    if view!='side_hitting_arm':return block('view')
-    if hand not in ('R','L') or gate.get('hand_conflict'):return block('hand')
+    # World-axis separation is independent of the selected ball and wrist.
+    # Unspecified cameras cannot authorize the other four comparisons.
+    oblique=view=='front_oblique_45'
+    unknown=view not in ('side_hitting_arm','front_oblique_45')
+    result['view']=view
+    if unknown:block('view',[0,2,3,4])
+    if hand not in ('R','L'):return block('hand')
+    if gate.get('hand_conflict'):block('hand',[0,2,3,4])
     if not 0<=left<=start<c<right<len(fs) or not math.isfinite(fps) or fps<=0:return block('crop')
     wr=16 if hand=='R' else 15
     arm,body=motion_check(fs,left,right,c,fps,wr)
@@ -106,7 +116,6 @@ def _calculate(lm,hand,view,c,start,bounds,evidence,gate,reference,raw,windows,o
     # whole +/- 50ms range, not just one pose-only frame, for trunk motion.
     rad=max(2,math.ceil(.05*fps)) if source=='motion' else 1
     if source=='motion':
-        if not arm:return block('confirm')
         block('confirm',[2,3])
     if left>c-rad-2 or right<c+rad+2:return block('crop')
     anchors=set(range(c-rad,c+rad+1))
@@ -133,6 +142,8 @@ def _calculate(lm,hand,view,c,start,bounds,evidence,gate,reference,raw,windows,o
     ranges={1:[],4:[]}
     def mode(idx,how):
         if how not in rows[idx].setdefault('modes',[]):rows[idx]['modes'].append(how)
+    if unknown or oblique:
+        for idx in range(5):mode(idx,'camera_estimate')
     if old!=list(bounds):
         for idx in (1,4):mode(idx,'extended')
     # A degenerate world fit must not appear stable just because every
@@ -147,10 +158,18 @@ def _calculate(lm,hand,view,c,start,bounds,evidence,gate,reference,raw,windows,o
     series=[[] for _ in ORDER]
     for t in sorted(anchors):
         frames=t-start
-        if frames<TIMING_MIN_LOADING:block('short',[0,1,4])
+        if frames<TIMING_MIN_LOADING:
+            # A spatial maximum and a body integral are not frame-order tests.
+            # For the coarse branch require actual coverage of the preparation,
+            # plus a complete local time series; never pad a short segment.
+            for idx in (0,1,4):mode(idx,'short_phase')
         secs=frames/fps
         a=max(left,t-round(min(3.,max(.7,1.4*secs))*fps))
         b=min(right+1,t+round(min(1.5,max(.4,.6*secs))*fps)+1)
+        if 'short_phase' in rows[1].get('modes',[]):
+            if t-a<max(6,round(audit.LIMITS['coarse_min_pre_s']*fps)):block('short',[1,4])
+            if c-start<kc.MIN_LOADING_FRAMES or fps<audit.LIMITS['coarse_min_fps']:
+                block('short',[0,4])
         issues=window_issues(lm,start,t,hand,(a,b),(left,right))
         lower,upper=audit.requested(t,start,fps)
         windows.append(dict(t=t,required=[lower,upper],used=[a,b-1],support=[
@@ -193,6 +212,18 @@ def _calculate(lm,hand,view,c,start,bounds,evidence,gate,reference,raw,windows,o
                     else:block('crop',[j])
         series[0].append(lag/frames)
         series[1].append(float(m['xfactor_magnitude']))
+        # Reject implausible world depth or a collapsed projected torso.
+        if series[1][-1]>90:block('geometry',[1])
+        if unknown or oblique:
+            for k in range(a,t+1):
+                if not visible(fs,k,CORE):
+                    block('geometry')
+                    break
+                im=np.asarray(fs[k]['img'])
+                checks=[audit.project(world[k-left],im,j) for j in CORE]
+                if any(p is None or abs(p[0]-p[1])>audit.LIMITS['max_projection_error'] for p in checks):
+                    block('geometry')
+                    break
         hs=v['raw']['hip']+v['raw']['shoulder']
         if hs.sum()<1e-6:block('geometry',[0,4])
         series[4].append(float(hs[:t-a].sum()/(hs.sum()+1e-9)))
@@ -246,12 +277,14 @@ def _calculate(lm,hand,view,c,start,bounds,evidence,gate,reference,raw,windows,o
         low,high=_acceptable(band)
         grades=[grade(x,band)for x in xs]
         tested=list(xs);row['anchor_grades']=grades
-        if i==0 and 'close_peaks'in row.get('modes',[]):
+        # A short phase can express overlap, not which link moved first.
+        # Include the full ±1-frame sensitivity in the displayed range.
+        if i==0 and ('close_peaks' in row.get('modes',[]) or 'short_phase' in row.get('modes',[])):
             # A grade for overlap is possible even if the sign is unresolved.
             # Perturb the *measured lag* by a full frame both ways at each anchor.
             tested.extend(x+d/(t-start)for x,t in zip(xs,sorted(anchors))for d in (-1,1))
-            if (fps<30 or source=='motion' or max(grades)-min(grades)>1 or
-                max(abs(x)for x in result['lags'])>2 or
+            if (fps<audit.LIMITS['coarse_min_fps'] or max(grades)-min(grades)>1 or
+                (min(result['lags']) < -1 and max(result['lags']) > 1) or
                 any(np.max(sig['raw'][k][max(0,c-left-round(.6*fps)):c-left+1])<.1 for k in ('hip','shoulder','upper_arm','forearm','wrist'))):
                 block('order',[i]);continue
         if 'partial'in row.get('modes',[]):
@@ -273,10 +306,29 @@ def _calculate(lm,hand,view,c,start,bounds,evidence,gate,reference,raw,windows,o
                 is_height=(len(pj)==5 and min(abs(v1))>0 and min(abs(v1))>=.5*max(abs(v1))
                     and np.all(np.diff([p[1]for p in pj])[1:3]*v1>0)
                     and np.all(np.diff([p[2]for p in pj])[1:3]*v1>0))
-            if not is_height:block('spread',[i]);continue
-            mode(i,'fast_height')
-            row['flight_grades']=[grades[sorted(anchors).index(t)]for t in inter]
-        row.update(score=grade(median(xs),band),span=[min(tg),max(tg)],
+            if is_height:
+                mode(i,'fast_height')
+                row['flight_grades']=[grades[sorted(anchors).index(t)]for t in inter]
+            else:
+                # Separate strict numerical stability from ordinal observability.
+                # Keep every tested anchor, including the original uncertainty.
+                # Only accept a concentrated, finite band with full raw support.
+                lo,hi=windows[0]['support'][i][0],windows[-1]['support'][i][1]
+                js=CORE+([wr-2,wr] if i==0 else [wr] if i in (2,3) else [])
+                supported=all(visible(raw['frames'],k,js) for k in range(max(left,lo),min(right,hi)+1))
+                ordered=all(x<=y for x,y in zip(xs,xs[1:])) or all(x>=y for x,y in zip(xs,xs[1:]))
+                spread=max(grades)-min(grades)
+                if (not supported or len(xs)<3 or fps<audit.LIMITS['coarse_min_fps']
+                    or spread>audit.LIMITS['coarse_anchor_span'] or (spread>1 and not ordered)
+                    or max(tg)-min(tg)>=4 or max(xs)-min(xs)>high-low
+                    or (i==0 and spread>1)):
+                    block('spread',[i]);continue
+                mode(i,'sensitive')
+        # A non-monotone band may straddle the reference. Include the
+        # actual returned median grade even if it is between sampled grades.
+        central=grade(median(xs),band)
+        tg.append(central)
+        row.update(score=central,span=[min(tg),max(tg)],
                    range=[round(min(tested),4),round(max(tested),4)],state='estimate')
         result['count']+=1
     return result
