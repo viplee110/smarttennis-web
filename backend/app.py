@@ -9,9 +9,10 @@ GET  /            手机友好的前端页面
 GET  /api/health  健康检查
 """
 from __future__ import annotations
-import base64, collections, json, os, tempfile, uuid
+import base64, collections, json, os, tempfile, uuid, time
 
 import cv2
+import numpy as np
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from fastapi.responses import JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -20,12 +21,23 @@ import pose
 import kinetic_chain as kc
 import diagnose
 import shadow
+import shot_evidence
+from review_cues import short_turn
+import flight
+import pose_roi
+from experimental import local_candidates
+import score_gate
+import motion_estimate
+import evidence13
+import selective_review
+import training_principles
 
 BASE = os.path.dirname(__file__)
 FRONTEND = os.path.abspath(os.path.join(BASE, "..", "frontend"))
 REFERENCE_PATH = os.path.join(BASE, "reference", "djokovic_forehand.json")
 MAX_UPLOAD = int(os.environ.get("MAX_UPLOAD_MB", "60")) * 1024 * 1024
-MAX_DURATION_S = int(os.environ.get("MAX_DURATION_S", "30"))   # 上传视频时长上限(秒)
+MAX_SWINGS = int(os.environ.get("MAX_SWINGS", "40"))
+MAX_DURATION_S = int(os.environ.get("MAX_DURATION_S", "90"))   # 上传视频时长上限(秒)
 
 app = FastAPI(title="SmartTennis MVP")
 
@@ -88,16 +100,6 @@ def _asset_ver() -> str:
 ASSET_VER = _asset_ver()
 
 
-def _nearest_pose(frames, idx, radius=10):
-    """从 idx 向两侧找最近一个检测到人体的帧 (避免击球糊帧没骨架)。"""
-    n = len(frames)
-    for d in range(radius + 1):
-        for j in (idx - d, idx + d):
-            if 0 <= j < n and frames[j].get("img"):
-                return j, frames[j]["img"]
-    return idx, None
-
-
 # ── 会话缓存: 保存已提取的 landmarks 与视频, 供滑杆校正 contact 后快速重算 ──
 SESSIONS: "collections.OrderedDict[str, dict]" = collections.OrderedDict()
 MAX_SESSIONS = 12
@@ -113,10 +115,108 @@ def _store_session(token: str, landmarks: dict, video_path: str, hand: str) -> N
             pass
 
 
+def _analyze_segment(data,hand,contact,seg,bounds):
+    if seg is not None and bounds is None and contact is not None and contact>seg[0]:
+        # Manual start/end bound the available evidence. Locate the backswing
+        # bottom inside this interval instead of treating the first frame as a peak.
+        a,b=seg
+        fps=float(data["fps"])
+        frames=data["frames"][a:b+1]
+        resolved=hand
+        if resolved=="auto":
+            resolved=kc.detect_handedness(kc.load_world(data)[0],fps)
+        pos,_=kc._fwd_track(frames,resolved,kc.detect_facing(frames))
+        left=max(0,contact-a-round(2*fps))
+        start=a+left+int(pos[left:contact-a+1].argmin())
+        return kc.analyze(data,hand=resolved,contact_override=contact,seg=(start,b),observation_bounds=(a,b))
+    return kc.analyze(data,hand=hand,contact_override=contact,seg=seg,observation_bounds=bounds)
+
+
+def _detail_images(session, video_path, landmarks, res, seg, observation_bounds):
+    """Merge three reads only for an immutable session with verified timestamps."""
+    if (session is None or session.get("landmarks") is not landmarks or
+            session.get("video") != video_path):
+        return None
+    frames = landmarks["frames"]
+    clock = landmarks.get("presentation_clock") or {}
+    times = clock.get("times")
+    fps = float(landmarks.get("fps", 30.0))
+    if (clock.get("state") != "uniform" or times is None or len(times) != len(frames)
+            or not np.isfinite(fps) or fps <= 0):
+        return None
+
+    c = int(res["contact"])
+    lo, hi = _slider_window(fps, c, len(frames), seg)
+    a, b = observation_bounds or seg or (0, len(frames)-1)
+    if not (0 <= a <= c <= b < len(frames) and 0 <= lo <= c <= hi < len(frames)):
+        return None
+    phases = [int(round(c + tau * res.get("loading_s", 1.0) * fps))
+              for tau in shadow.SCRUB_PHASES]
+    # Frames excluded by this cut must stay blank, even if cached for a wider cut.
+    requests = {("phase", i) for i in phases if a <= i <= b}
+    requests.update(("slider", i) for i in range(lo, hi+1))
+    requests.add(("contact", c))
+    cache = session.get("_detail_jpegs", {})
+    images = {k: cache[k] for k in requests if k in cache}
+    missing = requests.difference(images)
+
+    if missing:
+        cap = cv2.VideoCapture(video_path)
+        try:
+            next_i = None
+            for i in sorted({i for kind, i in missing}):
+                if next_i is None or i-next_i > 32:
+                    if not cap.set(cv2.CAP_PROP_POS_FRAMES, i):
+                        return None
+                    next_i = i
+                while next_i < i:
+                    if not cap.grab():
+                        return None
+                    next_i += 1
+                ok, frame = cap.read()
+                next_i += 1
+                if not ok or cap.get(cv2.CAP_PROP_POS_FRAMES) != i+1:
+                    return None
+                pts = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000
+                if not abs(pts - times[i]) <= min(.0015, .2/fps):
+                    return None
+                # Draw only after the unmarked preview. Skeleton rendering mutates
+                # BGR pixels, so make one separate copy when both sizes are needed.
+                if ("slider", i) in missing:
+                    thumb = _encode_thumb(frame)
+                    if not thumb:
+                        return None
+                    images["slider", i] = thumb
+                if ("contact", i) in missing:
+                    raw = frame.copy() if ("phase", i) in missing else frame
+                    images["contact", i] = shadow.draw_skeleton_on_frame(raw, frames[i].get("img"))
+                if ("phase", i) in missing:
+                    images["phase", i] = shadow.draw_skeleton_on_frame(
+                        frame, frames[i].get("img"), max_w=240)
+        except cv2.error:
+            return None
+        finally:
+            cap.release()
+
+    # Keep only encoded JPEG data URLs for this session. No file handles, raw
+    # frames, mutable responses, assumptions about contact or shared cache keys.
+    if missing:
+        lru = collections.OrderedDict(cache)
+        for key in sorted(images):
+            lru[key] = images[key]
+            lru.move_to_end(key)
+        total = sum(map(len, lru.values()))
+        while total > 1024*1024:
+            total -= len(lru.popitem(last=False)[1])
+        session["_detail_jpegs"] = lru
+    return (images["contact", c], [images.get(("phase", i)) for i in phases],
+            [lo, hi], {str(i): images["slider", i] for i in range(lo, hi+1)})
+
+
 def _build_result(landmarks: dict, video_path: str, hand: str,
-                  contact_override: int = None, seg: tuple = None) -> dict:
+                  contact_override: int = None, seg: tuple = None, observation_bounds: tuple = None, *, detail_session=None) -> dict:
     """跑分析 + 渲染, 给定 contact(自动或滑杆指定) 与可选挥拍片段 seg。analyze/recompute 共用。"""
-    res = kc.analyze(landmarks, hand=hand, contact_override=contact_override, seg=seg)
+    res = _analyze_segment(landmarks,hand,contact_override,seg,observation_bounds)
     report = diagnose.diagnose(res["metrics"], REFERENCE,
                                loading_frames=res.get("loading_frames"))
     ref = REFERENCE["reference"]
@@ -130,17 +230,23 @@ def _build_result(landmarks: dict, video_path: str, hand: str,
         ref.get("ideal_curve"),
         locked=res.get("loading_frames", 99) < diagnose.TIMING_MIN_LOADING)
 
-    contact_idx, contact_pose = _nearest_pose(landmarks["frames"], res["contact"])
-    user_contact = None
-    frame = shadow.grab_frame(video_path, contact_idx)
-    if frame is not None and contact_pose:
-        user_contact = shadow.draw_skeleton_on_frame(frame, contact_pose)
+    contact_idx = int(res["contact"])
+    contact_pose = landmarks["frames"][contact_idx].get("img")
+    shared = _detail_images(detail_session, video_path, landmarks, res, seg, observation_bounds)
+    if shared is None:
+        user_contact = None
+        frame = shadow.grab_frame(video_path, contact_idx)
+        if frame is not None:
+            user_contact = shadow.draw_skeleton_on_frame(frame, contact_pose)
+    else:
+        user_contact, scrub_user, detail_window, detail_thumbs = shared
 
     mirror_user = res.get("facing", 1.0) != REF_FACING
     # 3D 视角归一化: 取用户/德约 contact 帧的 world 坐标, 还原同一侧视
     uw = res["world"][contact_idx].tolist() if 0 <= contact_idx < len(res["world"]) else None
     overlay = None
-    if contact_pose and ref.get("contact_pose_img"):
+    if (contact_pose and ref.get("contact_pose_img") and
+            score_gate.coverage(landmarks["frames"],[11,12,23,24],contact_idx,contact_idx)==1):
         overlay = shadow.render_shadow_overlay(
             contact_pose, ref["contact_pose_img"], mirror_user=mirror_user,
             user_world=uw, ref_world=ref.get("contact_pose_world"))
@@ -149,9 +255,10 @@ def _build_result(landmarks: dict, video_path: str, hand: str,
     # 注: 曾试 DTW 非线性对应, 但它会按信号相似度 warp 掉用户的击球帧, 致逐帧不同步,
     # 反而忠实度更差 → 回退线性, 让用户能扫到自己挥拍的每一帧。
     fps_u = float(landmarks.get("fps", 30.0))
-    scrub_user = shadow.scrub_strip(
-        video_path, landmarks["frames"], res["contact"], res.get("loading_s", 1.0), fps_u,
-        bounds=seg)               # 逐帧对比钳制在所选挥拍片段内
+    if shared is None:
+        scrub_user = shadow.scrub_strip(
+            video_path, landmarks["frames"], res["contact"], res.get("loading_s", 1.0), fps_u,
+            bounds=observation_bounds or seg) # 仅自动片段含安全准备段；人工选择仍按选定范围
 
     scalar = {k: round(float(v), 3) for k, v in res["metrics"].items()
               if isinstance(v, (int, float)) and not isinstance(v, bool)}
@@ -172,14 +279,17 @@ def _build_result(landmarks: dict, video_path: str, hand: str,
     return {
         "ok": True, "hand": res["signals"]["hand"],
         "valid_ratio": round(res["valid_ratio"], 3),
-        "contact": int(res["contact"]), "n_frames": int(res.get("n_frames") or 0),
+        "contact": int(res["contact"]), "motion_start":int(res["swing_start"]), "observation_bounds":res["observation_bounds"], "n_frames": int(res.get("n_frames") or 0),
         "seq_warn": seq_warn,
         "metrics": scalar, "report": report,
         "kinetic_chart": chart, "sequence_chart": seq_chart, "seq_axis": shadow.SEQ_AXIS,
         "shadow_overlay": overlay,
-        "user_contact": user_contact,
+        "user_contact": user_contact, "contact_has_pose": bool(contact_pose),
         "djokovic_contact": f"/assets/djokovic_contact.jpg?v={ASSET_VER}",
+        **({"window": detail_window, "thumbs": detail_thumbs} if shared is not None else {}),
         "scrub_user": scrub_user,
+        "scrub_source_frames":[int(round(res["contact"] + tau*res.get("loading_s",1.0)*fps_u)) if image else None
+                               for tau,image in zip(shadow.SCRUB_PHASES,scrub_user)],
         "scrub_djoko": [f"/assets/djoko_scrub/{i:02d}.jpg?v={ASSET_VER}"
                         for i in range(len(shadow.SCRUB_PHASES))],
         "scrub_phases": shadow.SCRUB_PHASES,
@@ -199,10 +309,15 @@ def _frame_thumbs(video_path: str, indices, width: int = 132) -> dict:
     """抠出指定帧号的小缩略图(base64), 返回 {帧号字符串: dataURL}。"""
     out = {}
     cap = cv2.VideoCapture(video_path)
-    for idx in indices:
-        idx = int(idx)
-        cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
+    current=0
+    for idx in sorted(set(int(t) for t in indices)):
+        if idx-current>100:
+            if not cap.set(cv2.CAP_PROP_POS_FRAMES,idx):continue
+            current=idx
+        while current<idx and cap.grab():current+=1
+        if current!=idx:break
         ok, fr = cap.read()
+        current+=1
         if ok:
             t = _encode_thumb(fr, width)
             if t:
@@ -213,7 +328,20 @@ def _frame_thumbs(video_path: str, indices, width: int = 132) -> dict:
 
 def _thumbs(video_path: str, lo: int, hi: int, width: int = 132) -> dict:
     """[lo,hi] 每帧缩略图, 供击球帧滑杆即时预览。"""
-    return _frame_thumbs(video_path, range(lo, hi + 1), width)
+    # Adjacent thumbnails are consecutive decoded frames. Avoid seeking
+    # back to a keyframe dozens of times on every contact adjustment.
+    out={}
+    cap=cv2.VideoCapture(video_path)
+    try:
+        cap.set(cv2.CAP_PROP_POS_FRAMES,lo)
+        for i in range(lo,hi+1):
+            ok,fr=cap.read()
+            if not ok:break
+            thumb=_encode_thumb(fr,width)
+            if thumb:out[str(i)]=thumb
+    finally:
+        cap.release()
+    return out
 
 
 def _filmstrip(video_path: str, n_frames: int, fps: float, max_thumbs: int = 60) -> dict:
@@ -227,7 +355,7 @@ def _filmstrip(video_path: str, n_frames: int, fps: float, max_thumbs: int = 60)
     return _frame_thumbs(video_path, idxs, width=120)
 
 
-def _contact_slider(video_path: str, fps: float, contact: int, n: int, bounds=None):
+def _slider_window(fps: float, contact: int, n: int, bounds=None):
     """击球帧校正滑杆的窗口 [lo,hi] 及逐帧缩略图; bounds 给定时钳制在挥拍片段内。"""
     lo = max(0, contact - int(round(0.8 * fps)))
     hi = min(n - 1, contact + int(round(0.5 * fps)))
@@ -236,6 +364,11 @@ def _contact_slider(video_path: str, fps: float, contact: int, n: int, bounds=No
         lo = max(0, max(lo, int(bounds[0]) - m)); hi = min(n - 1, min(hi, int(bounds[1]) + m))
     if hi < lo:
         hi = lo
+    return [lo, hi]
+
+
+def _contact_slider(video_path: str, fps: float, contact: int, n: int, bounds=None):
+    lo, hi = _slider_window(fps, contact, n, bounds)
     return [lo, hi], _thumbs(video_path, lo, hi)
 
 
@@ -250,12 +383,14 @@ def _video_duration(video_path: str):
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "reference_strokes": REFERENCE.get("n_strokes")}
+    return {"status": "ok", "reference_strokes": REFERENCE.get("n_strokes"), "max_duration_s": MAX_DURATION_S, "max_upload_mb": MAX_UPLOAD//1024//1024, "max_frames": pose.MAX_FRAMES, "max_swings": MAX_SWINGS}
 
 
 @app.post("/api/analyze")
-async def analyze(video: UploadFile = File(...), hand: str = Form("auto")):
-    data = await video.read()
+async def analyze(video: UploadFile = File(...), hand: str = Form("auto"),
+                  view: str = Form("unknown"), normal_speed: bool = Form(False),
+                  summary_only: bool = Form(False)):
+    data = await video.read(MAX_UPLOAD + 1)
     if not data:
         raise HTTPException(400, "空文件")
     if len(data) > MAX_UPLOAD:
@@ -274,8 +409,18 @@ async def analyze(video: UploadFile = File(...), hand: str = Form("auto")):
         os.unlink(path)
         raise HTTPException(413, f"视频时长约 {dur:.0f} 秒, 超过 {MAX_DURATION_S} 秒上限。"
                                  f"请先裁剪到只含挥拍的 {MAX_DURATION_S} 秒内再上传。")
+    cap_probe=cv2.VideoCapture(path)
+    frame_count=int(cap_probe.get(cv2.CAP_PROP_FRAME_COUNT))
+    cap_probe.release()
+    if frame_count>pose.MAX_FRAMES:
+        os.unlink(path)
+        raise HTTPException(413,f"视频共有 {frame_count} 帧，超过 {pose.MAX_FRAMES} 帧上限，请分段上传")
     try:
-        landmarks = pose.extract_from_video(path)
+        shared = None
+        if os.environ.get("SMARTTENNIS_SERIAL_SCAN") == "1":
+            landmarks = pose_roi.extract(path)
+        else:
+            landmarks, shared = shot_evidence.shared_scan(path, pose_roi.extract)
     except RuntimeError as e:
         os.unlink(path)
         raise HTTPException(422, str(e))
@@ -295,54 +440,260 @@ async def analyze(video: UploadFile = File(...), hand: str = Form("auto")):
     # 自动切出候选挥拍片段 (纯姿态, 无重型 ML); 默认分析最强的一拍, 其余供用户切换
     facing = kc.detect_facing(frames)
     real_hand = hand if hand in ("L", "R") else kc.detect_handedness(kc.load_world(landmarks)[0], fps)
-    swings = kc.detect_swing_multiple(frames, fps, real_hand, facing)
+    sess=SESSIONS[token]
+    if hand=="auto":
+        w=kc.load_world(landmarks)[0]
+        # A single speed spike (e.g. at a splice) can reverse the chosen hand.
+        speeds=[np.percentile(kc._smooth(kc._wrist_speed(w,j,fps)),95) for j in (kc.R_WR,kc.L_WR)]
+        sess["hand_conflict"]=bool((speeds[0]>=speeds[1]) != (real_hand=="R"))
+    timings=dict(landmarks.get('timings',{}));t=time.monotonic()
+    sess.update(real_hand=real_hand,view=view if view in ("side_hitting_arm","front_oblique_45") else "unknown",normal_speed=normal_speed)
+    try:
+        sess['ball_scan']=shared if shared is not None else shot_evidence.scan(path,n)
+    except Exception:
+        sess['ball_scan']=None
+    timings['scan_fallback_s' if shared is not None else 'ball_scan_s']=time.monotonic()-t;t=time.monotonic()
+    cuts=(sess.get('ball_scan') or ({},0,0,[]))[3]
+    swings=[]
+    boundaries=[0]+cuts+[n]
+    for lo,hi in zip(boundaries,boundaries[1:]):
+        if hi-lo<10:continue
+        sub={"frames":frames[lo:hi],"fps":fps}
+        subhand=real_hand
+        try:
+            subhand=hand if hand in ("L","R") else kc.detect_handedness(kc.load_world(sub)[0],fps)
+            cand,_=local_candidates(sub,subhand)
+        except Exception:
+            cand=[]
+        if not cand:
+            cand=kc.detect_swing_multiple(sub["frames"],fps,real_hand,max_n=MAX_SWINGS+1)
+        for k,row in enumerate(cand):
+            x=dict(row)
+            for field in ("swing_start","contact","end","peak"):
+                if field in x:x[field]=int(x[field])+lo
+            # Expanded ball search, separated at midpoints between pose candidates.
+            x["search_lo"]=max(lo,x["swing_start"]-round(.5*fps),lo+(cand[k-1]["contact"]+row["contact"])//2+1 if k else lo)
+            x["search_hi"]=min(hi-1,x["end"]+round(.5*fps),lo+(cand[k+1]["contact"]+row["contact"])//2 if k+1<len(cand) else hi-1)
+            left,right=x["search_lo"],x["search_hi"]
+            if right<=left or not left<=x["contact"]<=right: continue
+            x["end"]=min(right,x["end"])
+            if x["swing_start"]<left:
+                local=frames[left:x["contact"]+1]
+                if len(local)<2: continue
+                pos,_=kc._fwd_track(local,subhand,kc.detect_facing(local))
+                x["swing_start"]=left+int(pos.argmin())
+            x["swing_start"]=min(x["swing_start"],x["end"]-1)
+            if x["swing_start"]<left:continue
+            swings.append(x)
+    if len(swings)>MAX_SWINGS:
+        SESSIONS.pop(token,None)
+        os.unlink(path)
+        raise HTTPException(413,f"候选挥拍超过 {MAX_SWINGS} 拍上限，请分段上传")
+    sess["swings"]=swings
+    timings["candidate_s"]=time.monotonic()-t;t=time.monotonic()
+    summaries=[]
+    for k,s_ in enumerate(swings):
+        original_seg=(s_["swing_start"],s_["end"])
+        e=shot_evidence.shot_info(sess,original_seg,s_["contact"])
+        ev=e["contact_evidence"]
+        strong=ev.get("state")=="supported_candidate"
+        turn=None if strong else short_turn(sess,s_,e["ball_track"])
+        priority="supported" if strong else "turn" if turn is not None else "other"
+        if strong:
+            c=sum(ev["window"])//2
+            if s_["search_lo"]<=c<=s_["search_hi"]:
+                s_["pose_contact"]=s_["contact"];s_["contact"]=c
+                s_["end"]=min(s_["search_hi"],max(s_["end"],c+round(.3*fps)))
+                s_["swing_start"]=max(s_["search_lo"],min(s_["swing_start"],c-1))
+                sess["evidence_cache"][(s_["swing_start"],s_["end"])]=sess["evidence_cache"][original_seg]
+        elif turn is not None:
+            # Preview only. Never overwrite an evidence window or certify a contact.
+            s_["legacy_pose_contact"]=s_["contact"]
+            s_["contact"]=turn
+            for evidence in (ev, sess["evidence_cache"][original_seg]["contact_evidence"]):
+                evidence["pose_preview"]="ball_turn_preview"
+                evidence["preview_frame"]=turn
+        elif (sess["view"] in ("side_hitting_arm","front_oblique_45")
+              and not sess.get("hand_conflict") and s_.get("evidence_state")=="visible_candidate"
+              and s_["swing_start"] < s_.get("peak",-1) < s_["end"]):
+            # Pose-only preview. Segments, searches and independent ball gates stay unchanged.
+            # A maximum reach in follow-through can lag the forward velocity peak.
+            s_["legacy_pose_contact"] = s_["contact"]
+            s_["contact"] = int(s_["peak"])
+            for evidence in (ev, sess["evidence_cache"][original_seg]["contact_evidence"]):
+                evidence["pose_contact"] = s_["contact"]
+                evidence["pose_preview"] = "forward_velocity_peak"
+        # A proposed position changes the preview, never the independent impact gate.
+        # This runs once during upload, not on slider moves or manual submissions.
+        if not strong and sess.get("view")=="side_hitting_arm":
+            cue=flight.review(sess,s_)
+            if cue['state']=='turn_preview':
+                priority="turn"
+                s_["contact"]=cue["frame"]
+                # Replay only the observations selected on the two flights.
+                # Never draw a fitted center or an interpolated ball at the hit.
+                obs=cue["pre"]+cue["post"]
+                if cue["observed_center"]:obs=obs+[[cue["frame"],*cue["point"]]]
+                lo0,hi0=cue['bounds']
+                track=[p for p in e["ball_track"] if not lo0<=p['frame']<=hi0]
+                track.extend(dict(frame=i,x=x,y=y,source="flight_observation") for i,x,y in obs)
+                e["ball_track"]=sess["evidence_cache"][original_seg]["ball_track"]=sorted(track,key=lambda p:p['frame'])
+            for evidence in (ev,sess["evidence_cache"][original_seg]["contact_evidence"]):
+                evidence["local_turn"]=cue
+                if cue["state"]=="turn_preview":
+                    evidence.update(preview_frame=cue["frame"],pose_preview="local_turn_preview")
+        s_["initial_segment"]=(s_["swing_start"],s_["end"])
+        summaries.append({"i":k,"review_priority":priority,"swing_start":s_["swing_start"],"contact":s_["contact"],"end":s_["end"],
+            "duration_s":round((s_["end"]-s_["swing_start"])/fps,2),**{a:b for a,b in e.items() if a!="ball_track"}})
+    timings["association_roi_speed_s"]=time.monotonic()-t;t=time.monotonic()
+    speed_vals=[r["ball_speed_kmh"] for r in summaries if r.get("ball_speed_kmh") is not None]
+    summary={"racket_scan":True, "uncalibrated":True,
+             "independent_count":sum(bool(row["contact_evidence"].get("independent_match")) for row in summaries),
+             "candidate_count":len(swings),"speed_samples":len(speed_vals),"speed_range_kmh":[min(speed_vals),max(speed_vals)] if speed_vals else None,
+             "score_state":"reference_only_pending_view_validation","note":"候选挥拍，需人工核实；没有可信球速时留空"}
+    sess["summaries"]=summaries
+    sess["summary"]=summary
+    cand_thumbs=_frame_thumbs(path,[s["contact"] for s in swings])
+    for row in summaries: row["thumb"]=cand_thumbs.get(str(row["contact"]))
+    if summary_only:
+        tracking=shot_evidence.replay(sess)
+        timings["thumbs_replay_s"]=time.monotonic()-t
+        return JSONResponse({"ok":True,"token":token,"hand":real_hand,"hand_conflict":sess.get("hand_conflict",False),"n_frames":n,"fps":fps,"swings":summaries,"summary":summary,"tracking":tracking,"clock_state":sess["landmarks"].get("presentation_clock",{}).get("state"),"timings":timings})
     default_seg = None
     if swings:
         best = max(swings, key=lambda s: s["vf"])
         default_seg = (best["swing_start"], best["end"])
 
-    result = _build_result(landmarks, path, hand, seg=default_seg)
-    # 多挥拍聚合: 职业自己单拍指标也大幅波动(xfactor 9~22), 单拍下判决不公平——
-    # >=2 个候选挥拍时, 每拍各自分析取中位数重出报告(展示细节仍用最强一拍)。
-    if len(swings) >= 2:
-        import statistics
-        per = []
-        for s_ in swings:
-            try:
-                r_ = kc.analyze(landmarks, hand=hand, seg=(s_["swing_start"], s_["end"]))
-                # 伪候选闸: 随挥/半截动作常被误当独立挥拍, 混进中位数会稀释真实挥拍
-                if not r_.get("metrics_valid", True) or abs(r_["metrics"]["seq_lead"]) > 0.75:
-                    continue
-                per.append((r_["metrics"], int(r_.get("loading_frames", 0))))
-            except Exception:                        # noqa: BLE001
-                continue
-        if len(per) >= 2:
-            agg_m = {k: float(statistics.median([m[k] for m, _ in per]))
-                     for k in diagnose.ORDER}
-            agg_report = diagnose.diagnose(
-                agg_m, REFERENCE,
-                loading_frames=int(statistics.median([lf for _, lf in per])),
-                n_swings=len(per))
-            agg_report["sequencing"] = result["report"].get("sequencing", [])
-            result["report"] = agg_report
+    obs_bounds=_automatic_observation_bounds(sess,default_seg) if default_seg else None
+    result = _build_result(landmarks, path, hand, contact_override=best["contact"] if default_seg else None, seg=default_seg, observation_bounds=obs_bounds, detail_session=sess)
     c = result["contact"]
-    win, thumbs = _contact_slider(path, fps, c, n, default_seg)
+    if "thumbs" in result:
+        win, thumbs = result.pop("window"), result.pop("thumbs")
+    else:
+        win, thumbs = _contact_slider(path, fps, c, n, default_seg)
     cand_thumbs = _frame_thumbs(path, [s["contact"] for s in swings])
     result.update({
         "token": token, "n_frames": n, "fps": fps,
-        "window": win, "thumbs": thumbs,
+        "window": win, "thumbs": thumbs,"clock_state":sess["landmarks"].get("presentation_clock",{}).get("state"),
         "filmstrip": _filmstrip(path, n, fps),
-        "swings": [{"i": k, "swing_start": s["swing_start"], "contact": s["contact"],
-                    "end": s["end"], "duration_s": round((s["end"] - s["swing_start"]) / fps, 2),
-                    "thumb": cand_thumbs.get(str(s["contact"]))}
-                   for k, s in enumerate(swings)],
+        "swings": summaries, "summary":summary, "tracking":shot_evidence.replay(sess),
     })
+    if default_seg:
+        e=shot_evidence.shot_info(sess,default_seg,c)
+        result.update(e)
+        result["score_evidence"]=_score_evidence(sess,default_seg,c,e,obs_bounds)
+    else:
+        result.update(score_state="review_required",score_evidence=score_gate.assess([],REFERENCE,"other"))
+    _guard_report(result)
+    _add_training(sess,result,bool(obs_bounds))
+    selective_review.attach(sess,result,REFERENCE,default_seg if obs_bounds else None)
     return JSONResponse(result)
+
+
+def _add_training(sess,result,auto=False):
+    lm=sess["landmarks"]
+    gate=result["score_evidence"]
+    coarse=evidence13.reserve(sess,result,auto)
+    result["motion_estimate"]=motion_estimate.estimate(
+        lm, result["hand"], sess["view"], result["contact"], result["motion_start"],
+        result["observation_bounds"], result.get("contact_evidence") or {}, gate, REFERENCE,extra=coarse)
+    result["training"]=training_principles.describe(result.get("observations_2d",[]),gate,
+        result["observation_bounds"],result["contact"],lm["fps"],sess["real_hand"],lm["frames"],sess["view"])
+    result["available_2d"]=sum(m.get("state")=="observed_2d" for m in result.get("observations_2d",[]))
+
+
+def _guard_report(result):
+    """Expose the same decision to legacy API consumers and the detail view."""
+    g=result["score_evidence"]
+    report=result["report"]
+    rows={m["key"]:m for m in g["metrics"]}
+    report.update(score=g["overall_reference_median"],summary=g["view_note"] or g["reference_label"],
+                  n_swings=1,locked=[k for k,m in rows.items() if m["state"]!="stable"])
+    for item in report["items"]:
+        m=rows[item["key"]]
+        item.update(score=m["score_reference_median"],value=m["value_median"],label=m["label"],
+                    locked=m["state"]!="stable",status=m["reference_direction"],ok=None,
+                    tip=m["advice_note"] or ("仅供参考" if m["state"]=="stable" else "暂无可靠比较"))
+
+
+def _automatic_observation_bounds(sess,seg):
+    """Original, unedited automatic segment only. Keep adjacent shots disjoint."""
+    if seg is None:return None
+    n=len(sess["landmarks"]["frames"]); swings=sess.get("swings",[])
+    for i,row in enumerate(swings):
+        if (row["swing_start"],row["end"])!=seg:continue
+        if row.get("manual_edited",False):return None
+        if "search_lo" not in row or "search_hi" not in row:return None
+        lo=max(0,int(row["search_lo"]))
+        hi=min(n-1,int(row["search_hi"]))
+        # search bounds are monotonically separated at original pose candidates.
+        # They may share an endpoint; assign it to the earlier swing only.
+        if i:lo=max(lo,int(swings[i-1].get("search_hi",lo-1))+1)
+        if not lo<=seg[0]<=seg[1]<=hi:return None
+        return (lo,hi)
+    return None
+
+
+def _score_evidence(sess,seg,contact,e,observation_bounds=None):
+    lo,hi=seg
+    win=tuple(e["contact_evidence"].get("window") or ())
+    key=(lo,hi,contact,e["contact_evidence"].get("state"),e["contact_evidence"].get("auto_state"),win,sess["view"],observation_bounds)
+    cache=sess.setdefault("reference_gate_cache",{})
+    if key in cache:return cache[key]
+    view={"side_hitting_arm":"side","front_oblique_45":"front45"}.get(sess["view"],"other")
+    verified=shot_evidence.contact_evidence_matches(e["contact_evidence"],contact)
+    conflict=bool(sess.get("hand_conflict"))
+    if sess["hand"]=="auto" and hi-lo>=2:
+        part={**sess["landmarks"],"frames":sess["landmarks"]["frames"][lo:hi+1]}
+        w,_,fps=kc.load_world(part)
+        if kc.detect_handedness(w,fps)!=sess["real_hand"]:conflict=True
+    variants=[]
+    if view=="side" and verified:
+        # Do not remove an unstable edge of the original ball-evidence window
+        # when the user selects its opposite edge. Test both uncertainties.
+        centers=sorted(set(range(contact-1,contact+2)) | set(range(win[0],win[1]+1)))
+        for c in centers:
+            if not lo<c<=hi:
+                variants=[]
+                break
+            r=_analyze_segment(sess["landmarks"],sess["hand"],c,seg,observation_bounds)
+            if not r.get("metrics_valid",True):
+                variants=[]
+                break
+            args=(sess["landmarks"],r["swing_start"],c,sess["real_hand"],r["signals"]["window"])
+            issues=score_gate.window_issues(*args,r["observation_bounds"])
+            # A 4/5 neighbourhood can hide a missing selected-frame wrist or
+            # torso. Never let the adjacent frames authorize contact scores.
+            if c==contact:
+                wrist=15 if sess["real_hand"]=="L" else 16
+                if not score_gate.coverage(sess["landmarks"]["frames"],[11,12,23,24,wrist],contact,contact):
+                    issues.update(contact_forward="local_visibility_gap",contact_height="local_visibility_gap")
+            if conflict:issues={k:"hand_conflict" for k in diagnose.ORDER}
+            variants.append({"metrics":r["metrics"],"loading_frames":r["loading_frames"],
+                             "coverage":score_gate.evidence(*args),"issues":issues})
+    result=score_gate.assess(variants,REFERENCE,view)
+    if sess["landmarks"].get("presentation_clock",{}).get("state") in ("variable","unknown"):
+        for metric in result["metrics"]:
+            if metric["key"] in ("seq_lead","rot_pre_frac"):
+                metric.update(state="observation_only",value_median=None,value_range=None,score_reference_median=None,
+                              score_sensitivity_range=None,reference_direction=None)
+                metric["reason"].append("presentation_timing_unreliable")
+        result["stable_count"]=sum(m["state"]=="stable" for m in result["metrics"])
+        result["overall_reference_median"]=result["overall_reference_range"]=None
+        result["view_note"]="视频时间戳不均匀或不可核验，暂不比较精细发力时序。"
+    result["contact_supported"]=verified
+    result["hand_conflict"]=conflict
+    if not verified:
+        result["view_note"]="当前触球位置缺少一致的独立图像证据，仍可逐帧观察，暂不评分。"
+        for metric in result["metrics"]:
+            if "contact_evidence_unconfirmed" not in metric["reason"]:metric["reason"].append("contact_evidence_unconfirmed")
+    cache[key]=result
+    return result
 
 
 @app.post("/api/recompute")
 async def recompute(token: str = Form(...), contact: int = Form(-1),
-                    seg_lo: int = Form(-1), seg_hi: int = Form(-1)):
+                    seg_lo: int = Form(-1), seg_hi: int = Form(-1), shot: int = Form(-1)):
     """滑杆校正击球帧 / 选定挥拍片段后, 用缓存 landmarks 快速重算 (不重跑 MediaPipe)。
     contact<0 表示该片段内自动找击球; seg_lo/seg_hi 给定时只在该片段内分析。"""
     sess = SESSIONS.get(token)
@@ -352,15 +703,94 @@ async def recompute(token: str = Form(...), contact: int = Form(-1),
     landmarks = sess["landmarks"]
     fps = float(landmarks.get("fps", 30.0))
     n = len(landmarks["frames"])
+    if shot < -1 or shot>=len(sess.get("swings",[])): raise HTTPException(400,"无此挥拍")
+    if shot>=0 and seg_lo<0 and seg_hi<0:
+        ss=sess["swings"][shot];seg_lo,seg_hi=ss["swing_start"],ss["end"]
+    if (seg_lo>=0 or seg_hi>=0) and not (0<=seg_lo<seg_hi<n): raise HTTPException(400,"片段范围无效")
+    if contact>=n or (contact>=0 and seg_lo>=0 and not seg_lo<=contact<=seg_hi): raise HTTPException(400,"触球帧超出范围")
     seg = (seg_lo, seg_hi) if (seg_lo >= 0 and seg_hi > seg_lo) else None
     contact_override = int(contact) if contact >= 0 else None
+    auto_anchor=None
+    obs_bounds=None
+    keep_auto=False
+    if shot>=0:
+        row=sess["swings"][shot]
+        original=(row["swing_start"],row["end"])
+        if seg!=original and len(sess["swings"])>1:
+            # An indexed edit must not enter a neighbour's evidence.
+            if ((shot and seg_lo<=sess["swings"][shot-1]["search_hi"]) or
+                (shot+1<len(sess["swings"]) and seg_hi>=sess["swings"][shot+1]["search_lo"])):
+                raise HTTPException(400,"范围进入相邻拍，请缩短片段或返回总览单独补拍")
+        if seg==tuple(row.get("initial_segment",original)):
+            restored={**row,"swing_start":seg_lo,"end":seg_hi,"manual_edited":False}
+            rows=list(sess["swings"])
+            rows[shot]=restored
+            obs_bounds=_automatic_observation_bounds({**sess,"swings":rows},seg)
+            keep_auto=True
+        elif seg_lo==row.get("initial_segment",original)[0]:
+            # Editing the tail must not discard unedited lead-in frames. Keep
+            # the strict association and never borrow a neighbouring swing.
+            low=max(0,row["search_lo"],sess["swings"][shot-1]["search_hi"]+1 if shot else 0)
+            if low<=seg_lo and seg_hi<=row["search_hi"]:
+                obs_bounds=(low,seg_hi)
+        if seg==original:
+            if contact_override is None:
+                if row.get("contact_selected"):contact_override=row["contact"]
+                else:auto_anchor=row["contact"]
+    # Unindexed manual additions never inherit an automatic preparation window.
     result = _build_result(landmarks, sess["video"], sess["hand"],
-                           contact_override=contact_override, seg=seg)
+                           contact_override=contact_override if contact_override is not None else auto_anchor, seg=seg, observation_bounds=obs_bounds, detail_session=sess)
     c = result["contact"]
-    win, thumbs = _contact_slider(sess["video"], fps, c, n, seg)
+    if "thumbs" in result:
+        win, thumbs = result.pop("window"), result.pop("thumbs")
+    else:
+        win, thumbs = _contact_slider(sess["video"], fps, c, n, seg)
     result.update({"token": token, "n_frames": n, "fps": fps,
-                   "window": win, "thumbs": thumbs})
+                   "window": win, "thumbs": thumbs,"clock_state":landmarks.get("presentation_clock",{}).get("state")})
+    e=shot_evidence.shot_info(sess,seg or (0,n-1),c,contact_override,strict=not keep_auto)
+    result.update(e)
+    result["score_evidence"]=_score_evidence(sess,seg or (0,n-1),c,e,obs_bounds)
+    if contact_override is not None and seg is not None and shot>=0:
+        result["review_priority"]="manual"
+        for i,row in enumerate(sess.get("summaries",[])):
+            if i==shot:
+                for k in ("contact_evidence","ball_speed","ball_speed_kmh","view_evidence","score_state","review_priority","observations_2d"):
+                    row[k]=result[k]
+                row.update(contact=result["contact"],swing_start=seg[0],end=seg[1],duration_s=round((seg[1]-seg[0])/fps,2),
+                           thumb=thumbs.get(str(result["contact"]),row.get("thumb")))
+                if i<len(sess["swings"]):
+                    previous=sess["swings"][i]
+                    edited=tuple(previous.get("initial_segment",original))!=seg
+                    previous.update(swing_start=seg[0],end=seg[1],contact=result["contact"],manual_edited=edited,contact_selected=True)
+        vals=[r["ball_speed_kmh"] for r in sess.get("summaries",[]) if r.get("ball_speed_kmh") is not None]
+        sess["summary"]["independent_count"]=sum(bool(r["contact_evidence"].get("independent_match")) for r in sess["summaries"])
+        sess["summary"].update(speed_samples=len(vals),speed_range_kmh=[min(vals),max(vals)] if vals else None)
+    _guard_report(result)
+    _add_training(sess,result,bool(keep_auto and obs_bounds))
+    selective_review.attach(sess,result,REFERENCE,seg if keep_auto and obs_bounds else None)
+    result.update(swings=sess.get("summaries",[]),summary=sess.get("summary",{}))
     return JSONResponse(result)
+
+
+@app.post("/api/shot")
+async def get_shot(token: str = Form(...), shot: int = Form(...)):
+    return await recompute(token,-1,-1,-1,shot)
+
+
+@app.post("/api/racket")
+async def racket(token: str = Form(...), shot: int = Form(...)):
+    sess=SESSIONS.get(token)
+    if not sess:raise HTTPException(404,"会话已过期")
+    if not 0<=shot<len(sess["swings"]):raise HTTPException(400,"无此挥拍")
+    cache=sess.setdefault("racket_cache",{})
+    row=dict(sess["swings"][shot])
+    key=(shot,row["swing_start"],row["end"])
+    if key not in cache:
+        from fastapi.concurrency import run_in_threadpool
+        from racket_optional import search
+        cache[key]=await run_in_threadpool(search,sess,row)
+        if len(cache)>MAX_SWINGS*2:cache.pop(next(iter(cache)))
+    return JSONResponse(cache[key])
 
 
 @app.post("/api/frame")

@@ -105,12 +105,98 @@
   .histcard .hs small{font-size:12px;color:var(--muted);font-weight:600}
   .histcard .ht{font-size:12px;color:var(--muted);margin-top:3px}
   .histcard .harrow{color:var(--muted);font-size:22px;flex:0 0 auto}
+  .draftstep{display:flex;align-items:center;gap:6px;flex:1;min-width:0}
+  .draftstep .cslider{min-width:0;flex:1}
+  .draftstep button{flex:0 0 auto;border:1px solid var(--line);border-radius:6px;padding:7px 6px;background:white;color:var(--green);font-weight:700}
+  .draftstep button:disabled{opacity:.4}
+  #draftBanner{margin:8px 0;color:#8a5a00;background:#fff7e6;border:1px solid #f0a020;border-radius:8px;padding:10px;font-size:13px}
+  #contactPreviewImg{width:100%;max-width:180px;display:block;margin:8px auto;border-radius:6px}
+  #recomputeBtn:disabled{opacity:.48;cursor:default}
+  @media(max-width:420px){
+    .segrow{display:grid;grid-template-columns:68px 1fr;gap:6px}
+    .segrow .segthumb{width:84px;justify-self:end}
+    .segrow .draftstep{grid-column:1 / -1}
+    .draftstep button{min-width:40px;min-height:40px}
+  }
+  .overviewstats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+  .overviewstat{background:#eef7f0;border:1px solid #d4e6dc;border-radius:9px;padding:12px;min-width:0}
+  .overviewstat strong{display:block;font-size:22px;color:var(--green);margin:6px 0;overflow-wrap:anywhere}
+  .overviewstat.wide{grid-column:1/-1}
+  .overviewshot{display:grid;grid-template-columns:86px 1fr auto;align-items:center;gap:8px;width:100%;text-align:left;background:#fff;border:1px solid #d8e4dc;border-radius:10px;margin:8px 0;padding:10px;color:inherit;cursor:pointer}
+  .overviewshot img{width:86px;height:56px;object-fit:cover;border-radius:6px;background:#eef4ef}
+  .overviewshot .shotinfo{font-size:13px;line-height:1.5}
+  .overviewshot .shotaction{color:var(--green);font-weight:700;font-size:13px}
+  .overviewshot:disabled{opacity:.5;cursor:default}
+  .overviewshot img[src=""]{visibility:hidden}
+  .detailnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+  .detailnav button{background:#edf6ef;border:1px solid #d0e4d5;border-radius:8px;color:var(--green);font-weight:700;padding:10px}
+  .replaystage{position:relative;background:#11271b;border-radius:9px;overflow:hidden;margin:8px 0}
+  .replaystage video{display:block;width:100%;height:auto}
+  .replaystage canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .replaycontrols{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .replaycontrols button,.replaymarkers button{border:1px solid #d0e4d5;background:white;border-radius:7px;color:var(--green);padding:10px;font-weight:700}
+  .replaycontrols button.on{background:var(--green);color:white}
+  .replaytimeline{position:relative;margin:12px 0 8px;padding-top:14px}
+  .replaytimeline input{width:100%;margin:0}
+  .replaymarks{position:absolute;top:0;left:0;right:0;height:12px;pointer-events:none}
+  .replaymarks i{position:absolute;width:3px;height:10px;background:#c9a13b;border-radius:2px}
+  .replaymarkers{display:flex;gap:5px;overflow-x:auto;padding:5px 0;margin:6px 0}
+  .replaymarkers button{flex:none;font-size:12px}
+
+  /* Mobile compatibility: preserve every original card, increase touch targets and respect safe areas. */
+  :root{
+    --st-safe-top:env(safe-area-inset-top,0px);
+    --st-safe-right:env(safe-area-inset-right,0px);
+    --st-safe-bottom:env(safe-area-inset-bottom,0px);
+    --st-safe-left:env(safe-area-inset-left,0px);
+  }
+  header{padding-top:calc(22px + var(--st-safe-top));padding-right:max(18px,var(--st-safe-right));padding-bottom:22px;padding-left:max(18px,var(--st-safe-left))}
+  .wrap{padding-left:max(14px,var(--st-safe-left));padding-right:max(14px,var(--st-safe-right));padding-bottom:calc(60px + var(--st-safe-bottom))}
+  footer{padding-bottom:max(10px,var(--st-safe-bottom))}
+  input[type=range]{min-height:44px;max-width:100%;touch-action:pan-y}
+  .draftstep button{min-width:44px;min-height:44px}
+  .handsel button,.replaycontrols button,.replaymarkers button,.detailnav button{min-width:44px;min-height:44px}
+  #cameraView{min-height:44px;font-size:16px}
+  #normalSpeedLabel{min-height:44px;display:flex!important;align-items:center;gap:8px;text-align:left}
+  #normalSpeed{width:20px;height:20px;flex:0 0 auto}
+  details>summary{min-height:44px;padding:10px 0}
+  .scrubCol,.frames figure,.metric .name,.shotinfo{min-width:0;overflow-wrap:anywhere}
+  .metric .top{flex-wrap:wrap}
+  .scorebar,.detailnav{flex-wrap:wrap}
+  @media (max-width:480px){
+    .segrow{display:grid;grid-template-columns:68px minmax(0,1fr);gap:6px}
+    .segrow .segthumb{width:84px;max-width:100%;justify-self:end}
+    .segrow .draftstep{grid-column:1 / -1}
+  }
+  [hidden]{display:none!important}
+  .shotinfo,.overviewstat,.summary,#trainingTips{overflow-wrap:anywhere}
+  .overviewshot{min-height:56px}
+  #elapsed{margin:0 0 12px}
+  #hoopScan,#reviewFilter{font-size:14px;margin:8px 0}
+  #reviewFilter[hidden]{display:none}
+  #reviewFilter[aria-pressed="true"]{box-shadow:inset 0 0 0 1px var(--green)}
+  #hoopMsg{margin-top:6px}
+  #obsHint{padding:6px 0}
+  #allowRepeatWrap{padding:10px;background:#fff4df;margin:8px 0;border-radius:8px}
+  #motionEstimate{text-align:left;overflow-wrap:anywhere}
+  #motionEstimate[hidden]{display:none}
+  #motionEstimate summary{cursor:pointer;color:var(--green);padding:12px 0;font-weight:bold}
+  #motionEstimate p{margin:6px 0 10px;line-height:1.55}
+  .motionLine{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 10px;padding:11px 0;border-top:1px solid var(--line);font-size:14px}
+  .motionScore{color:#115b3d;font-size:16px;font-variant-numeric:tabular-nums}
+  .motionHint{grid-column:1/-1;color:#57665f;font-size:13px;line-height:1.55}
+  .reviewOptions{padding:12px;border-radius:12px;background:#eef7f0;line-height:1.6;font-size:14px;color:#254d37;margin:10px 0}
+  .reviewOptions button{font:inherit;font-weight:600;border:1px solid #9bb7a5;color:#0b5830;background:white;border-radius:8px;min-height:44px;padding:8px 10px;cursor:pointer;margin:4px 6px 0 0}
+  #reviewNow{background:#096b40;color:white;border-color:#096b40}
+  #reviewStatus{background:transparent;padding:0;font-size:13px}
+  #reviewStatus button{border:0;background:transparent;text-decoration:underline}
+  .reviewZoom #contactPreviewImg{max-width:640px}
 </style>
 </head>
 <body>
 <header>
   <h1>🎾 SmartTennis</h1>
-  <p>上传正手视频（≤30 秒，可含多次挥拍），对照德约动力链</p>
+  <p>上传训练视频，自动分拍，再对照德约动力链</p>
 </header>
 
 <div class="wrap">
@@ -119,24 +205,29 @@
       <div class="step"><b>1</b>侧面拍摄</div>
       <div class="step"><b>2</b>全身入镜</div>
       <div class="step"><b>3</b>击球居中</div>
-      <div class="step"><b>4</b>慢动作模式</div>
+      <div class="step"><b>4</b>保留原速</div>
     </div>
     <div style="background:#e8f4ec;border:1px solid #bfe3cc;border-radius:10px;padding:10px 12px;margin:0 0 14px;font-size:13px;color:#1c5c38;text-align:left">
-      🎬 <b>强烈建议用手机「慢动作」模式拍摄(120/240fps)</b>——可解锁发力时序、蓄力幅度、转体时机的完整分析；普通视频只能评估击球点。iPhone：相机→慢动作；安卓：相机→更多→慢动作。
+      🎬 <b>建议横拍 1080p，60 fps 起，保留完整准备和随挥</b>，有利于观察动力链与触球。普通速度视频也可分析实际可见指标。仅保留真实时间也无法代替场地和运动平面标定，本版不提供未标定的物理球速。
     </div>
-    <div class="handlabel">你的持拍手</div>
+    <div class="handlabel">你的持拍手（建议手动选择，避免左右手误判）</div>
     <div class="handsel" id="handsel">
       <button data-h="auto" class="on">自动</button>
       <button data-h="R">右手</button>
       <button data-h="L">左手</button>
     </div>
+    <div class="handlabel">拍摄角度</div>
+    <select id="cameraView" style="width:100%;padding:10px;border:1px solid #d4e6dc;border-radius:8px;margin-bottom:8px">
+      <option value="unknown">其他 / 不确定</option><option value="side_hitting_arm">持拍手侧面（可比较参考分）</option><option value="front_oblique_45">持拍侧前方约45°（仅二维观察）</option>
+    </select>
     <input type="file" id="camInput" accept="video/*" capture="environment">
     <input type="file" id="fileInput" accept="video/*">
     <button class="btn" id="camBtn">📹 现场拍摄</button>
     <button class="btn secondary" id="pickBtn">🖼 从相册/文件选择视频</button>
     <div id="fileName"></div>
+    <label class="sub" id="normalSpeedLabel" style="display:block;margin:4px 0 12px"><input id="normalSpeed" type="checkbox"> 本次视频保持真实录制速度（不是慢放或变速导出）</label>
     <button class="btn" id="analyzeBtn" style="display:none">开始分析</button>
-    <div class="hint">建议：侧面机位、单人入镜。视频 ≤30 秒；可含多次挥拍，分析时再选要测的那一拍。</div>
+    <div class="hint" id="uploadLimit">建议：侧面机位、单人入镜。可含多次挥拍；视频长度与大小以上传服务配置为准。</div>
     <div class="err" id="err"></div>
   </div>
 
@@ -146,21 +237,70 @@
     <div id="historyList"></div>
   </div>
 
-  <div class="spinner" id="spinner">
+  <div class="spinner" id="spinner" role="status"><div id="elapsed" class="sub"></div>
     <div class="ring"></div>
-    <div>正在提取骨骼并分析动力链…<br><small style="color:var(--muted)">约需 10–30 秒</small></div>
+    <div>正在提取骨骼并分析动力链…<br><small style="color:var(--muted)">多拍视频可能需要更久，请勿重复提交</small></div>
   </div>
 
+  <section id="trainingOverview" style="display:none">
+    <div class="card">
+      <h3>训练录像 · 全程回放</h3>
+      <div id="replayNote" class="sub"></div>
+      <div id="replayBox" style="display:none">
+        <div class="replaystage"><video id="replayVideo" playsinline preload="metadata" controls></video><canvas id="replayCanvas" style="display:none"></canvas></div>
+        <div class="replaycontrols"><button type="button" id="rawMode" class="on">原片</button><button type="button" id="trackMode">跟踪</button><b id="currentShot">—</b></div>
+        <div class="replaytimeline"><div class="replaymarks" id="replayMarks"></div><input type="range" id="replayProgress" min="0" max="1" step="0.001" value="0" aria-label="训练录像进度"></div>
+        <div class="replaymarkers" id="replayMarkers"></div>
+        <div class="sub" id="replayTime"></div>
+        <button class="btn secondary" type="button" id="hoopScan" hidden>扫描候选片段的拍框</button>
+        <div id="hoopMsg" class="sub" role="status"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>训练总览</h3>
+      <div class="sub">走动、空挥和发球也可能被选中，点击可查看逐帧对比。</div>
+      <div class="overviewstats">
+        <div class="overviewstat"><div class="sub">自动挥拍候选</div><strong id="overviewCount">—</strong><div class="sub">候选数量不等于实击次数</div></div>
+        <div class="overviewstat"><div class="sub">可用球速中位数</div><strong id="overviewSpeed">暂无</strong><div class="sub" id="overviewCoverage"></div></div>
+        <div class="overviewstat wide"><div class="sub">可用球速分布</div><strong id="overviewDistribution" style="font-size:16px">暂无</strong><div class="sub" id="overviewSpeedNote">统计有支持的近似球速；单目投影估测并非完整三维球速。</div></div>
+        <div class="overviewstat wide"><div class="sub">动作一致性</div><strong id="overviewConsistency" style="font-size:16px">暂未提供</strong><div class="sub">仅显示测量可靠且可比的逐拍指标。</div></div>
+      </div>
+    </div>
+    <div class="card"><h3>选择一拍</h3><p class="sub" id="evidenceCount"></p><button id="reviewFilter" type="button" class="btn secondary" hidden aria-pressed="false"></button><p class="sub" id="handHint"></p><div id="overviewStatus" class="sub" role="status"></div><div id="overviewShots"></div>
+      <button type="button" class="btn secondary" id="manualShotBtn">＋ 手动选择漏掉的一拍</button>
+      <div id="manualShotPanel" style="display:none">
+        <div class="sub">以回放当前时间为中心建立片段。拖动三个帧号可预览原片；确认后只分析一次。</div>
+        <label>引拍起点 <b id="manualStartLabel"></b><input id="manualStart" type="range" class="cslider"></label>
+        <label>触球帧 <b id="manualContactLabel"></b><input id="manualContact" type="range" class="cslider"></label>
+        <label>收拍终点 <b id="manualEndLabel"></b><input id="manualEnd" type="range" class="cslider"></label>
+        <div class="cstatus" id="manualShotStatus" role="status"></div>
+        <label id="allowRepeatWrap" class="sub" hidden><input type="checkbox" id="allowRepeat"> 保留两个片段，分别复盘</label>
+        <button class="btn" type="button" id="manualSubmit">分析这一拍</button>
+      </div>
+    </div>
+    <button class="btn secondary" id="overviewAgain">重新分析另一段</button>
+  </section>
   <div id="result">
+    <div class="detailnav" id="detailNav" style="display:none"><button type="button" id="backOverview">‹ 返回训练总览</button><b id="detailShotLabel"></b></div>
     <div class="card" id="restoredNote" style="display:none;background:#eef7f0;border:1px solid var(--green)">
       <div class="sub" style="margin:0">📁 已恢复上次分析（本地保存，刷新不丢）。<b>逐帧对比可直接拖动</b>；如需重新调整击球帧/片段，请「重新分析另一段」。</div>
     </div>
+    <div class="card" id="motionEstimate" hidden></div>
     <div class="card">
+      <div id="scoreLabel" class="sub" style="font-weight:700"></div>
       <div class="scorebar">
         <div class="scorenum" id="score">0<small>/100</small></div>
         <div class="summary" id="summary"></div>
+        <div class="sub" id="availableCount" style="margin:10px 0"></div>
       </div>
+      <details class="sub" id="referenceInfo" style="margin:10px 0 0;text-align:left">
+        <summary style="cursor:pointer;padding:12px 0;font-weight:700">评分依据与适用范围</summary>
+        <p>逐帧对比展示德约的正手示范。参考相似度衡量与该样本的接近程度，不能据此判定水平或动作对错。</p>
+        <p>本页说明当前版本。参考库为本版内置的德约正手统计，共标记 31 拍。发力顺序和击球前旋转占比各取 19 个有效样本，肩髋分离、手腕前后距离绝对值和相对高度各取 28 个。手腕位置不能代替真实拍球接触点。</p>
+        <p>严格百分制仅持拍侧侧面在触球、可见性和稳定性等条件都满足时显示相应参考分。五项齐全才等权汇总。区间换算和筛选条件由本产品设定，未采用训练手册的技术等级评分。下方训练观察分别列出 USTA 和 LTA 练习来源，供有证据的片段复盘。斜前方等机位可查看二维观察。</p>
+      </details>
     </div>
+    <div id="draftBanner" role="status" style="display:none"></div>
     <div class="card" id="seqWarn" style="display:none;background:#fff7e6;border:1px solid #f0a020">
       <div class="sub" id="seqWarnText" style="margin:0;color:#8a5a00"></div>
     </div>
@@ -170,57 +310,65 @@
       <div class="swingrow" id="swingList"></div>
       <details id="segManual" style="margin-top:6px">
         <summary class="sub" style="cursor:pointer;color:var(--green);font-weight:600">▸ 手动调整起点(引拍)/终点(收拍)</summary>
-        <div class="segrow"><div class="seglab">起点·引拍</div><img id="segStartImg" class="segthumb" alt="起点"><input type="range" id="segStart" class="cslider"></div>
-        <div class="segrow"><div class="seglab">终点·收拍</div><img id="segEndImg" class="segthumb" alt="终点"><input type="range" id="segEnd" class="cslider"></div>
+        <div class="segrow"><div class="seglab">起点·引拍</div><img id="segStartImg" class="segthumb" alt="起点"><div class="draftstep"><button type="button" data-step-for="segStart" data-step="-1" aria-label="前一帧">−1</button><input type="range" id="segStart" class="cslider"><button type="button" data-step-for="segStart" data-step="1" aria-label="后一帧">+1</button></div></div>
+        <div class="segrow"><div class="seglab">终点·收拍</div><img id="segEndImg" class="segthumb" alt="终点"><div class="draftstep"><button type="button" data-step-for="segEnd" data-step="-1" aria-label="前一帧">−1</button><input type="range" id="segEnd" class="cslider"><button type="button" data-step-for="segEnd" data-step="1" aria-label="后一帧">+1</button></div></div>
         <div class="cstatus" id="segStatus"></div>
+        <div class="sub" id="obsHint"></div>
+        <button type="button" class="secondary" id="resetBounds" style="border:1px solid #c4d8cf;border-radius:10px;background:white;color:#14613e;min-height:40px;padding:7px 12px;margin-bottom:6px">恢复原始选段</button>
       </details>
     </div>
     <div class="card imgcard" id="contactCard">
-      <h3>击球瞬间</h3>
-      <div class="sub">你与德约的击球定格，黄线为识别到的骨架。</div>
-      <div class="frames">
+      <h3 id="contactHeading">击球瞬间</h3>
+      <div class="sub" id="contactCaption">你与德约的击球定格，黄线为识别到的骨架。</div>
+      <div class="frames" id="contactFrames">
         <figure><img id="userContactImg" alt="你的击球瞬间"><figcaption>你</figcaption></figure>
         <figure><img id="djokoContactImg" alt="德约击球瞬间"><figcaption>德约</figcaption></figure>
       </div>
       <div class="cadj" id="contactAdj">
-        <div class="sub">⚠️ 自动识别的击球帧未必精准。<b>拖动滑杆</b>选到球拍触球那一帧，整份分析会自动重算。</div>
-        <input type="range" id="contactSlider" class="cslider">
-        <div class="cstatus" id="cstatus"></div>
+        <div class="sub">调整起点、终点和触球帧只在本机预览。点击下方确认按钮后才会提交。</div>
+        <div class="draftstep"><button type="button" data-step-for="contactSlider" data-step="-1" aria-label="前一帧">−1</button><input type="range" id="contactSlider" class="cslider"><button type="button" data-step-for="contactSlider" data-step="1" aria-label="后一帧">+1</button></div>
+        <img id="contactPreviewImg" alt="触球帧预览" style="display:none">
+        <div class="cstatus" id="cstatus" role="status"></div>
+        <button type="button" class="btn" id="recomputeBtn" disabled>确认调整并计算</button>
+        <button type="button" class="btn secondary" id="keepAutomatic" hidden>放弃本次调整，保留自动结果</button>
       </div>
     </div>
     <div class="card" id="seqCard">
       <h3 style="margin:0 0 4px">转体时机：发力是否在击球前完成</h3>
-      <div class="sub">身体(髋+肩)的转动有多少发生在<b>击球之前</b>。职业先把身体转到位、再把力交给手臂；转体大多发生在击球之后 = "转过了球"。</div>
+      <div class="sub" id="seqIntro">身体(髋+肩)的转动有多少发生在<b>击球之前</b>。职业先把身体转到位、再把力交给手臂；转体大多发生在击球之后 = "转过了球"。</div>
       <div id="rotBar" style="margin-top:10px"></div>
     </div>
-    <div class="card imgcard">
+    <div class="card imgcard" id="legacyCurveCard">
       <details>
         <summary style="cursor:pointer;font-weight:700;font-size:17px;color:var(--green)">完整动力链速度曲线 · 进阶</summary>
-        <div class="sub" style="margin-top:8px">横轴=挥拍相位（0=击球，-1=前挥起点），DTW 对齐。实线=你，虚线=德约；看每色高峰从左到右先后。这是专业视角——日常看下方「逐帧同步对比」里的发力时间轴即可。</div>
+        <div class="sub" id="curveIntro" style="margin-top:8px">横轴=挥拍相位（0=击球，-1=前挥起点），DTW 对齐。实线=你，虚线=德约；看每色高峰从左到右先后。这是专业视角——日常看下方「逐帧同步对比」里的发力时间轴即可。</div>
         <img id="chartImg" alt="动力链时序图" style="margin-top:6px">
       </details>
     </div>
     <div class="card" id="scrubCard">
       <h3>逐帧同步对比</h3>
-      <div class="sub">拖滑杆，你和德约按<b>同一挥拍相位</b>同步逐帧——引拍↔引拍、击球↔击球已对齐。亲眼看两人每个阶段的差别。</div>
+      <div class="sub" id="scrubIntro">拖滑杆，你和德约按<b>同一挥拍相位</b>同步逐帧——引拍↔引拍、击球↔击球已对齐。亲眼看两人每个阶段的差别。</div>
       <div class="scrubRow">
         <div class="scrubCol"><img id="scrubUser" alt="你"><div class="cap">你</div></div>
         <div class="scrubCol"><img id="scrubDjoko" alt="德约"><div class="cap">德约</div></div>
       </div>
       <input type="range" id="scrubSlider" class="scrubSlider" min="0" max="20" value="13">
       <div class="scrubPhase" id="scrubPhase"></div>
-      <div class="sub" style="margin-top:10px;text-align:center"><b>发力传递曲线</b>：绿线=你此刻挥拍位置（随滑杆移动）</div>
+      <div id="legacyScrubCurve">
+      <div class="sub" id="scrubCurveTitle" style="margin-top:10px;text-align:center"><b>发力传递曲线</b>：绿线=你此刻挥拍位置（随滑杆移动）</div>
       <div class="seqwrap"><img id="scrubMini" alt="发力时间轴"><div class="seqline" id="seqLine2"></div></div>
-      <div class="sub" style="margin-top:8px"><b style="color:#2e7d32">绿=身体(髋+肩)</b>，<b style="color:#c0392b">红=手臂(腕)</b>；实线=你，虚线=德约。理想的发力传递：<b>绿峰在击球线之前出现并回落</b>（身体先转到位），<b>红峰紧随其后冲向击球点</b>（力交给手臂甩出）。若你的绿峰贴着或越过击球线 = 转体偏晚、"边打边转"。拖动滑杆，竖线扫过曲线，逐帧对照上方画面。</div>
+      <div class="sub" id="scrubCurveIntro" style="margin-top:8px"><b style="color:#2e7d32">绿=身体(髋+肩)</b>，<b style="color:#c0392b">红=手臂(腕)</b>；实线=你，虚线=德约。理想的发力传递：<b>绿峰在击球线之前出现并回落</b>（身体先转到位），<b>红峰紧随其后冲向击球点</b>（力交给手臂甩出）。若你的绿峰贴着或越过击球线 = 转体偏晚、"边打边转"。拖动滑杆，竖线扫过曲线，逐帧对照上方画面。</div>
+      </div>
     </div>
     <div class="card imgcard" id="overlayCard">
-      <h3>影子对比（击球瞬间）</h3>
-      <div class="sub">蓝=你，橙=德约。已用 <b>3D 还原到同一侧视相机</b>（消除拍摄角度差），再按身材归一化叠加——所以看到的差异是<b>真实动作差异</b>，不是机位造成的。</div>
+      <h3 id="overlayHeading">影子对比（击球瞬间）</h3>
+      <div class="sub" id="overlayIntro">蓝=你，橙=德约。已用 <b>3D 还原到同一侧视相机</b>（消除拍摄角度差），再按身材归一化叠加——所以看到的差异是<b>真实动作差异</b>，不是机位造成的。</div>
       <img id="overlayImg" alt="影子骨架叠加">
     </div>
     <div class="card">
-      <h3 style="margin:0 0 4px">逐项诊断</h3>
-      <div class="sub">绿带 = 德约正手的正常区间</div>
+      <h3 id="metricsTitle" style="margin:0 0 4px">逐项诊断</h3>
+      <div class="sub" id="metricsIntro">绿带 = 德约正手的正常区间</div>
+      <div id="trainingTips" style="margin:12px 0;text-align:left;line-height:1.6" hidden></div>
       <div id="metrics"></div>
     </div>
     <button class="btn secondary" id="againBtn">重新分析另一段</button>
@@ -241,6 +389,15 @@ const camInput=$("#camInput"), fileInput=$("#fileInput"),
       segStart=$("#segStart"), segEnd=$("#segEnd"),
       segStartImg=$("#segStartImg"), segEndImg=$("#segEndImg"), segStatus=$("#segStatus");
 let chosen=null, session=null;
+let overviewBusy=false, viewEpoch=0, replayUrl=null, overlayMode=false, replayLoop=0;
+const replayVideo=$("#replayVideo"), replayCanvas=$("#replayCanvas"), replayProgress=$("#replayProgress");
+const overview=$("#trainingOverview"), overviewShots=$("#overviewShots"), overviewStatus=$("#overviewStatus"), detailNav=$("#detailNav");
+
+let applied=null, batchBusy=false, contactManual=false, requestError="";
+const draftBanner=$("#draftBanner"), recomputeBtn=$("#recomputeBtn"), contactPreviewImg=$("#contactPreviewImg");
+const frameControls={start:segStart,end:segEnd,contact:contactSlider};
+const previewImages={start:segStartImg,end:segEndImg,contact:contactPreviewImg};
+const previewTimers={}, previewSeq={};
 let lastResult=null, _djokoB64=null, _djokoContactB64=null, _restoring=false;   // 本地持久化/历史用
 
 let handChoice="auto";
@@ -252,226 +409,899 @@ camBtn.onclick=()=>camInput.click();
 pickBtn.onclick=()=>fileInput.click();
 function onPick(input){
   chosen=input.files[0]||null;
+  $("#normalSpeed").checked=false;
   if(chosen){fileName.textContent="已选择："+chosen.name;analyzeBtn.style.display="";err.style.display="none";}
 }
 camInput.onchange=()=>onPick(camInput);
 fileInput.onchange=()=>onPick(fileInput);
-$("#againBtn").onclick=()=>{result.style.display="none";uploadCard.style.display="";
+$("#againBtn").onclick=()=>{releaseReplay();viewEpoch++;overviewBusy=false;clearDraft();session=null;overview.style.display="none";result.style.display="none";uploadCard.style.display="";
   fileName.textContent="";analyzeBtn.style.display="none";chosen=null;
-  camInput.value="";fileInput.value="";
+  camInput.value="";fileInput.value="";$("#normalSpeed").checked=false;
   renderHistory();                                   // 回首页时刷新历史(把刚做完的这次也显示出来)
   window.scrollTo({top:0,behavior:"smooth"});};
 
+$("#overviewAgain").onclick=()=>$("#againBtn").onclick();
+$("#backOverview").onclick=()=>showOverview();
+async function loadLimits(){
+  try{
+    const r=await fetch("/api/health"), d=await r.json();
+    const limit=(typeof d.max_duration_s==="number"&&d.max_duration_s>0)?`时长 ≤${d.max_duration_s} 秒`:(d.max_duration_s===0?"时长无固定限制（受资源约束）":"时长以服务端限制为准");
+    const size=typeof d.max_upload_mb==="number"&&d.max_upload_mb>0?`、文件 ≤${d.max_upload_mb} MB`:"";
+    const frames=Number.isFinite(d.max_frames)&&d.max_frames>0?`、最多 ${d.max_frames} 帧（高帧率需截短）`:"";
+    const cap=d.max_frames>0?`按帧数计算，60 fps 约 ${(d.max_frames/60).toFixed(1)} 秒，120 fps 约 ${(d.max_frames/120).toFixed(1)} 秒。`:"";
+    $("#uploadLimit").textContent=`建议固定侧拍、全身入镜。${limit}${size}${frames}。${cap}`;
+
+  }catch(e){}
+}
 analyzeBtn.onclick=async()=>{
-  if(!chosen)return;
+  if(!chosen||analyzeBtn.disabled)return;
+  analyzeBtn.disabled=true;
+  const started=Date.now();
+  const tick=()=>{const seconds=Math.floor((Date.now()-started)/1000);
+    $("#elapsed").textContent="已等待 "+seconds+" 秒"+(seconds>=20?" · 长片逐帧处理可能需要几分钟，请保持页面打开。":"");};
+  tick();const waitTimer=setInterval(tick,1000);
   err.style.display="none";uploadCard.style.display="none";$("#historyCard").style.display="none";spinner.classList.add("on");
   try{
     const fd=new FormData();fd.append("video",chosen);fd.append("hand",handChoice);
+    fd.append("summary_only","1");fd.append("view",$("#cameraView").value);fd.append("normal_speed",$("#normalSpeed").checked?"true":"false");
     const r=await fetch("/api/analyze",{method:"POST",body:fd});
     const data=await r.json();
     if(!r.ok||!data.ok)throw new Error(data.detail||"分析失败，请重试");
     render(data);
   }catch(e){
-    spinner.classList.remove("on");uploadCard.style.display="";
+    spinner.classList.remove("on");uploadCard.style.display="";renderHistory();
     err.textContent="⚠️ "+e.message;err.style.display="block";
-  }
+  }finally{clearInterval(waitTimer);analyzeBtn.disabled=false;}
 };
 
 function render(d){
+  releaseReplay();viewEpoch++;overviewBusy=false;clearDraft();
   spinner.classList.remove("on");
   $("#restoredNote").style.display="none";          // 新分析, 非恢复
+  for(const sw of d.swings||[])sw.originalCut=[sw.swing_start,sw.end,sw.contact];
   session={token:d.token, thumbs:d.thumbs||{}, filmstrip:d.filmstrip||{},
-           fps:d.fps||30, nFrames:d.n_frames||0, swings:d.swings||[]};
+           fps:d.fps||30, nFrames:d.n_frames||0, swings:d.swings||[], initial:d, shotCache:new Map(), drafts:new Map(), selected:null};
+  if(session.swings.length>1||(!d.report&&session.swings.length)||(!session.swings.length&&session.token&&session.nFrames>1)){
+    prepareReplay(d);
+    showOverview();
+    return;
+  }
+  overview.style.display="none";detailNav.style.display="none";
+  if(!d.report)throw new Error("未检测到可分析的挥拍，请尝试侧面全身视频。");
   setupSegments(d);
   setContactSlider(d);
   paint(d);
+  resetApplied(d);
   result.style.display="block";
   window.scrollTo({top:0,behavior:"smooth"});
 }
 
-function setContactSlider(d){
-  if(d.window && d.token){
-    contactSlider.min=d.window[0]; contactSlider.max=d.window[1]; contactSlider.value=d.contact;
-    contactAdj.style.display="";
-  } else contactAdj.style.display="none";
+function stopReplay(){
+  replayLoop++;
+  if(typeof replayVideo.pause==="function")replayVideo.pause();
 }
-
-// 重算(片段切换)后刷新: 重设击球滑杆范围+缩略图, 重绘, 高亮当前选中的一拍
-function refreshAfterRecompute(d){
-  if(session) session.thumbs=d.thumbs||session.thumbs;
-  setContactSlider(d);
-  paint(d);
-  highlightActiveSwing(d.contact);
+function releaseReplay(){
+  stopReplay();
+  if(replayUrl){URL.revokeObjectURL(replayUrl);replayUrl=null;}
+  if(replayVideo.removeAttribute){replayVideo.removeAttribute("src");if(typeof replayVideo.load==="function")replayVideo.load();}
+  $("#replayBox").style.display="none";
 }
-
-// ── 挥拍片段选择 ──
-// 应高亮哪一拍: 优先"区间包含 contact"的, 否则 contact 最近的。
-// (重算后 d.contact 会在所选区间内重新定位、与候选原始 contact 略有漂移, 故不能用精确相等)
+function prepareReplay(d){
+  overlayMode=false;replayCanvas.style.display="none";
+  $("#rawMode").classList.add("on");$("#trackMode").classList.remove("on");
+  const t=d.tracking;
+  session.tracking=t&&Array.isArray(t.frames)&&t.frames.length?{...t,byIndex:new Map(t.frames.map((f,i)=>[Number.isInteger(f.idx)?f.idx:i,f]))}:null;
+  const source=chosen&&typeof URL!=="undefined"&&typeof URL.createObjectURL==="function";
+  if(!source){
+    $("#replayNote").textContent="未保留本地原片；请重新上传训练视频查看全程回放。";
+    return;
+  }
+  replayUrl=URL.createObjectURL(chosen);replayVideo.src=replayUrl;
+  $("#replayBox").style.display="";
+  $("#trackMode").disabled=!session.tracking;
+  $("#replayNote").textContent=session.tracking?"黄色骨架、绿色拍框中心候选、橙色网球候选。仅显示检测帧，缺失处断开。侧面和斜前可选扫描自动片段中的拍框，每三帧采样。":"暂无可用全程跟踪数据，仍可观看原片、跳转触球位置；不会合成轨迹。";
+  if(!session.tracking)$("#trackMode").disabled=true;
+  const hoop=$("#hoopScan");
+  hoop.hidden=!(session.tracking&&d.summary?.racket_scan&&session.swings.length&&$("#cameraView").value!=="unknown");
+  hoop.disabled=false;hoop.textContent="扫描候选片段的拍框";$("#hoopMsg").textContent="";
+  renderReplayMarks();
+}
+function clearHoops(){
+  if(!session?.tracking)return;
+  for(const f of session.tracking.frames)f.racket=null;
+  $("#hoopScan").disabled=false;
+  $("#hoopMsg").textContent="片段已调整。如需核对拍框，请重新扫描。";
+}
+$("#hoopScan").onclick=async()=>{
+  if(!session?.tracking||$("#hoopScan").disabled||overviewBusy)return;
+  const own=session,btn=$("#hoopScan"),status=$("#hoopMsg"),shots=own.swings.filter(s=>!s.manual);
+  let total=0,failed=0;
+  btn.disabled=true;overviewBusy=true;$("#manualShotBtn").disabled=true;$("#manualShotPanel").style.display="none";
+  try{
+    selectReplayMode(true);
+    for(const [j,s] of shots.entries()){
+      if(session!==own)return;
+      status.textContent="正在核对拍框 "+(j+1)+" / "+shots.length+"，可继续全程回放。";
+      const fd=new FormData();fd.append("token",own.token);fd.append("shot",s.i);
+      try{
+        const resp=await fetch("/api/racket",{method:"POST",body:fd}), d=await resp.json();
+        if(session!==own)return;
+        if(!resp.ok||!Array.isArray(d.points)){failed++;continue;}
+        for(const p of d.points){
+          let f=own.tracking.byIndex.get(p.frame);
+          if(f&&p.frame>=s.swing_start&&p.frame<=s.end&&Number.isFinite(p.x)&&Number.isFinite(p.y)){f.racket=[p.x,p.y];total++;}
+        }
+        drawReplay();
+      }catch(e){failed++;}
+    }
+    if(session===own)status.textContent=(total?"找到 "+total+" 个拍框候选点，请对照原图确认。":"没有足够清晰的拍框，未补画轨迹。")+(failed?" 有 "+failed+" 段扫描失败，可重新扫描。":"");
+  }finally{
+    if(session===own){overviewBusy=false;btn.disabled=!failed;$("#manualShotBtn").disabled=own.nFrames<2;}
+  }
+};
+function frameTime(i){const t=session?.tracking?.presentation_times;return Array.isArray(t)&&Number.isFinite(t[i])?t[i]:i/session.fps;}
+function frameAt(sec){const t=session?.tracking?.presentation_times;
+  if(!Array.isArray(t)||!t.length)return Math.max(0,Math.min(session.nFrames-1,Math.floor(sec*session.fps+.0001)));
+  let a=0,b=t.length-1;while(a<b){let m=Math.ceil((a+b)/2);if(t[m]<=sec+.0001)a=m;else b=m-1;}return a;
+}
+function contactDisplay(s){
+  const state=s?.contact_evidence?.state;
+  if(state==="user_selected"||s?.manual){
+    const verified=s?.contact_evidence?.independent_match===true;
+    return {label:verified?"手动确认，候选吻合":"手动选定（未独立证实）",short:verified?"已校正":"估计",phase:verified?"手动确认帧":"手动选定帧（未独立证实）"};
+  }
+  if(s?.contact_evidence?.pose_preview==="local_turn_preview"){
+    const flight=s.contact_evidence.local_turn;
+    if(flight?.method==="two_flights")return {label:flight.observed_center?"来球与出球转向":"球点短缺，按两侧估计",short:"估计",phase:flight.observed_center?"球路转向估计":"按前后球路估时"};
+    return {label:"近帧球路转向",short:"估计",phase:"球路转向估计"};
+  }
+  if(s?.contact_evidence?.pose_preview==="ball_turn_preview")return {label:"球路转向",short:"估计",phase:"球路转向估计"};
+  if(s?.contact_evidence?.pose_preview==="forward_velocity_peak")return {label:"腕速峰估计",short:"估计",phase:"腕速峰估计"};
+  if(state==="supported_candidate")return {label:"触球候选",short:"候选",phase:"触球候选帧"};
+  if(state==="candidate_needs_visual_confirmation")return {label:"触球估计",short:"估计",phase:"触球候选"};
+  if(state==="not_supported")return {label:"姿态估计",short:"估计",phase:"姿态估计"};
+  return {label:"触球估计",short:"估计",phase:"触球估计帧"};
+}
+function modernMetricLabel(key,fallback){
+  return key==="contact_forward"?"持拍手腕·前后距离（绝对值）":key==="contact_height"?"持拍手腕·相对高度":fallback;
+}
+function renderReplayMarks(){
+  if(!session)return;
+  const duration=replayVideo.duration||session.nFrames/session.fps;
+  const marks=$("#replayMarks"), buttons=$("#replayMarkers");marks.innerHTML="";buttons.innerHTML="";
+  replayProgress.max=duration>0?duration:1;
+  session.swings.forEach((s,i)=>{
+    if(!Number.isFinite(s.contact))return;
+    const sec=frameTime(s.contact);
+    const mark=document.createElement("i");mark.style.left=Math.max(0,Math.min(100,100*sec/duration))+"%";marks.appendChild(mark);
+    const b=document.createElement("button");b.type="button";const label=contactDisplay(s);b.textContent=`第${i+1}拍${label.short==="估计"?" · 估计":""}`;b.title=label.label;b.setAttribute?.("aria-label",`第${i+1}拍，${label.label}`);
+    b.onclick=()=>{replayVideo.currentTime=sec;drawReplay();};buttons.appendChild(b);
+  });
+}
+function selectReplayMode(track){
+  if(track&&(!session||!session.tracking))return;
+  overlayMode=track;replayCanvas.style.display=track?"":"none";$("#rawMode").classList.toggle("on",!track);$("#trackMode").classList.toggle("on",track);
+  drawReplay();
+}
+function drawReplay(mediaTime){
+  if(!session||!replayUrl)return;
+  const sec=typeof mediaTime==="number"?mediaTime:replayVideo.currentTime||0, fps=session.tracking?.fps||session.fps;
+  const idx=frameAt(sec);
+  replayProgress.value=sec;
+  $("#replayTime").textContent=`${sec.toFixed(2)} s · 第${idx}帧${session.tracking?.presentation_times?"（播放时间）":"（按帧率估算）"}`;
+  const sw=session.swings, active=sw.findIndex(s=>idx>=s.swing_start&&idx<=s.end);
+  $("#currentShot").textContent=active<0?"非挥拍片段":`第${active+1}/${sw.length}拍`;
+  if(!overlayMode||!session.tracking)return;
+  const t=session.tracking, width=t.width||replayVideo.videoWidth,height=t.height||replayVideo.videoHeight;
+  if(!width||!height)return;
+  if(replayCanvas.width!==width)replayCanvas.width=width;if(replayCanvas.height!==height)replayCanvas.height=height;
+  const ctx=replayCanvas.getContext("2d");ctx.clearRect(0,0,width,height);
+  const f=t.byIndex.get(idx);if(!f)return;
+  const valid=p=>Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1]);
+  const line=(p,q,color,w)=>{if(!valid(p)||!valid(q))return;ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=w;ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.stroke();};
+  const point=(p,color)=>{if(!valid(p))return;ctx.beginPath();ctx.arc(p[0],p[1],Math.max(3,width/180),0,2*Math.PI);ctx.fillStyle=color;ctx.fill();};
+  const pts=f.points||[];
+  (t.connections||[]).forEach(([a,b])=>line(pts[a],pts[b],"#ffdd45",Math.max(2,width/350)));
+  pts.forEach(p=>point(p,"#ffdd45"));
+  // Contiguous observed samples only, never connect missing detections.
+  for(const [key,color] of [["racket","#b7ff58"],["ball","#ffbd69"]]){
+    for(let j=Math.max(0,idx-Math.round(fps*.45));j<idx;j++){
+      const a=t.byIndex.get(j)?.[key],b=t.byIndex.get(j+1)?.[key];line(a,b,color,Math.max(2,width/400));
+    }
+    point(f[key],color);
+  }
+}
+function startReplayLoop(){
+  const loop=++replayLoop;
+  function next(now,meta){
+    if(loop!==replayLoop||!session||!replayUrl||replayVideo.paused)return;
+    drawReplay(meta?.mediaTime);
+    if(typeof replayVideo.requestVideoFrameCallback==="function")replayVideo.requestVideoFrameCallback(next);
+    else requestAnimationFrame(next);
+  }
+  next();
+}
+$("#rawMode").onclick=()=>selectReplayMode(false);
+$("#trackMode").onclick=()=>selectReplayMode(true);
+replayProgress.oninput=()=>{replayVideo.currentTime=+replayProgress.value;drawReplay();};
+replayVideo.onloadedmetadata=()=>{replayProgress.disabled=false;renderReplayMarks();drawReplay();};
+replayVideo.onerror=()=>{if(!session||!replayUrl)return;
+  stopReplay();replayProgress.disabled=true;$("#trackMode").disabled=true;
+  $("#replayNote").textContent="当前浏览器无法播放此视频格式，仍可查看下方逐拍分析和德约逐帧对比。需要完整回放时，请将原片导出为 H.264 MP4 后上传。";
+};
+replayVideo.ontimeupdate=drawReplay;
+replayVideo.onseeked=drawReplay;
+replayVideo.onplay=startReplayLoop;
+replayVideo.onpause=()=>{replayLoop++;drawReplay();};
+function shotSpeed(s){
+  return Number.isFinite(s.ball_speed_kmh)&&s.ball_speed_kmh>0&&s.ball_speed_available!==false?s.ball_speed_kmh:null;
+}
+function speedDescription(s){
+  const speed=shotSpeed(s);if(speed===null)return "暂无";
+  const q=s.ball_speed||{}, quality=q.quality==="coarse_sensitive"?"粗略估测":"估测";
+  const r=q.threshold_and_ball_diameter_sensitivity_kmh;
+  const range=Array.isArray(r)&&r.length===2&&r.every(Number.isFinite)?`（敏感性范围 ${Math.round(r[0])}–${Math.round(r[1])}）`:"";
+  return `${quality} ${Math.round(speed)} km/h${range}`;
+}
+function showOverview(){
+  if(!session||session.restored)return;
+  if(session.selected!==null&&applied){
+    const x=readDraft();
+    if(draftDirty(x))session.drafts.set(session.selected,{x,manual:contactManual});
+    else session.drafts.delete(session.selected);
+  }
+  viewEpoch++;overviewBusy=false;clearDraft();session.selected=null;
+  result.style.display="none";overview.style.display="";detailNav.style.display="none";$("#manualShotPanel").style.display="none";$("#manualShotBtn").disabled=!session.token||session.nFrames<2;
+  const sw=session.swings, speeds=sw.map(shotSpeed).filter(v=>v!==null).sort((a,b)=>a-b);
+  const autoCount=sw.filter(s=>!s.manual).length;
+  const strong=sw.filter(s=>!s.manual&&s.contact_evidence?.independent_match).length;
+  $("#evidenceCount").textContent=session.initial.summary?.racket_scan?"自动候选中 "+strong+" / "+autoCount+" 个有一致的图像证据。其余为估计位置。":"";
+  const filter=$("#reviewFilter");
+  const clue=s=>!s.manual&&s.contact_evidence?.state!=="user_selected"&&
+    (s.contact_evidence?.independent_match||["local_turn_preview","ball_turn_preview"].includes(s.contact_evidence?.pose_preview));
+  const count=sw.filter(clue).length;
+  filter.hidden=!(count&&count<sw.length);
+  filter.style.display=filter.hidden?"none":"";
+  if(filter.hidden)session.onlyClues=false;
+  function updateFilter(){
+    const on=!!session.onlyClues;
+    filter.textContent=on?"显示全部 "+sw.length+" 拍":"只看有球路提示的 "+count+" 拍";
+    filter.setAttribute("aria-pressed",String(on));
+    Array.from(overviewShots.children).forEach((b,i)=>{b.style.display=on&&!clue(sw[i])?"none":"";});
+    if(!filter.hidden)overviewStatus.textContent=on?"仅看球路提示，可能漏拍。转向只作估计。":"全部候选均保留。球路提示仅供复核。";
+  }
+  filter.onclick=()=>{session.onlyClues=!session.onlyClues;updateFilter();};
+  const inferred=session.initial.hand;
+  $("#handHint").textContent=inferred?`本次按${inferred==="L"?"左":"右"}手分析。${session.initial.hand_conflict?"持拍手判断不一致，已暂停参考评分。":"请核对正手和持拍侧。"}如需修改，请重新分析并指定持拍手。`:"";
+  $("#overviewCount").textContent=String(autoCount)+" 拍"+(sw.length>autoCount?`（手动补充 ${sw.length-autoCount} 拍）`:"");
+  $("#overviewCoverage").textContent=`有速度数据 ${speeds.length}/${sw.length} 拍`;
+  if(speeds.length){
+    const med=(speeds[Math.floor((speeds.length-1)/2)]+speeds[Math.floor(speeds.length/2)])/2;
+    $("#overviewSpeed").textContent=Math.round(med)+" km/h";
+    $("#overviewDistribution").textContent=`最低 ${Math.round(speeds[0])} · 中位 ${Math.round(med)} · 最高 ${Math.round(speeds[speeds.length-1])} km/h`;
+  }else{
+    $("#overviewSpeed").textContent="暂无";
+    $("#overviewDistribution").textContent=session.initial.summary?.uncalibrated?"未标定，无法估计":"暂无可用球速";
+  }
+  const t=session.initial.training_summary||session.initial.summary||{};
+  $("#overviewConsistency").textContent=typeof t.consistency_label==="string"&&t.consistency_label?t.consistency_label:(t.score_state?"暂未提供":"待分析");
+  overviewStatus.textContent=sw.length?"点击「查看这一拍」进入单拍分析":"暂未自动检测到挥拍。请从原片定位触球时间，再手动选择一拍。";
+  overviewShots.innerHTML="";
+  sw.forEach((s,i)=>{
+    const f=document.createElement("button");f.className="overviewshot";f.type="button";
+    const img=document.createElement("img");img.src=s.thumb||"";img.alt=`第${i+1}拍缩略图`;
+    const info=document.createElement("span");info.className="shotinfo";
+    const speed=shotSpeed(s), timing=Number.isFinite(s.contact)?` · ${frameTime(s.contact).toFixed(1)}秒`:"";
+    info.textContent=`第${i+1}拍${timing} · ${contactDisplay(s).label}｜球速：${speedDescription(s)}`;
+    const action=document.createElement("span");action.className="shotaction";action.textContent="查看这一拍 ›";
+    f.appendChild(img);f.appendChild(info);f.appendChild(action);
+    f.onclick=()=>openShot(s,i);overviewShots.appendChild(f);
+  });
+  updateFilter();drawReplay();window.scrollTo({top:0,behavior:"smooth"});
+}
+const manualFields={a:$("#manualStart"),c:$("#manualContact"),b:$("#manualEnd")};
+function readManual(){return {a:+manualFields.a.value,b:+manualFields.b.value,c:+manualFields.c.value};}
+function manualInvalid(x){
+  if(!session||!session.token)return "请重新上传视频";
+  if(![x.a,x.b,x.c].every(Number.isInteger)||x.a<0||x.b>=session.nFrames||x.a>=x.b)return "请选择有效起止帧";
+  if(x.c<x.a||x.c>x.b)return "触球帧必须位于片段内";
+  return "";
+}
+function duplicateOf(x){
+  return session?.swings?.findIndex(s=>x.a<=s.contact&&s.contact<=x.b&&s.swing_start<=x.c&&x.c<=s.end&&Math.abs(s.contact-x.c)<=Math.max(1,Math.round(.25*session.fps)))??-1;
+}
+function updateManual(key){
+  if(!session)return;
+  const x=readManual(), invalid=manualInvalid(x);
+  for(const [k,label] of [["a","manualStartLabel"],["c","manualContactLabel"],["b","manualEndLabel"]])$("#"+label).textContent=`第${x[k]}帧 · ${frameTime(x[k]).toFixed(2)}s`;
+  const match=duplicateOf(x);
+  if(key)$("#allowRepeat").checked=false;
+  $("#allowRepeatWrap").hidden=match<0;
+  $("#manualShotStatus").textContent=invalid||(match<0?"确认后只提交这一个片段。":"与第 "+(match+1)+" 拍重叠。修改已有片段可直接点原卡片。");
+  $("#manualSubmit").disabled=!!invalid||overviewBusy||(match>=0&&!$("#allowRepeat").checked);
+  if(key&&replayUrl){stopReplay();replayVideo.currentTime=frameTime(x[key]);drawReplay();}
+}
+$("#allowRepeat").onchange=()=>updateManual();
+$("#manualShotBtn").onclick=()=>{
+  $("#allowRepeat").checked=false;
+  if(!session||overviewBusy||session.nFrames<2)return;
+  const max=session.nFrames-1;
+  const t=replayUrl?replayVideo.currentTime||0:(max/2)/session.fps;
+  const c=Math.max(0,Math.min(max,frameAt(t)));
+  const a=Math.max(0,c-Math.max(1,Math.round(session.fps*.8))),b=Math.min(max,c+Math.max(1,Math.round(session.fps*.6)));
+  Object.values(manualFields).forEach(el=>{el.min=0;el.max=max;el.disabled=false;});
+  manualFields.a.value=a;manualFields.b.value=b;manualFields.c.value=c;
+  $("#manualShotPanel").style.display="";updateManual();
+};
+Object.keys(manualFields).forEach(key=>manualFields[key].oninput=()=>updateManual(key));
+$("#manualSubmit").onclick=async()=>{
+  if(!session||overviewBusy)return;
+  const own=session,x=readManual(),epoch=++viewEpoch;
+  if(manualInvalid(x)||(duplicateOf(x)>=0&&!$("#allowRepeat").checked))return;
+  overviewBusy=true;$("#manualSubmit").disabled=true;$("#manualShotStatus").textContent="正在分析手动片段…";
+  Object.values(manualFields).forEach(el=>el.disabled=true);
+  try{
+    const fd=new FormData();fd.append("token",own.token);fd.append("seg_lo",x.a);fd.append("seg_hi",x.b);fd.append("contact",x.c);
+    const r=await fetch("/api/recompute",{method:"POST",body:fd}),d=await r.json();
+    if(session!==own||viewEpoch!==epoch)return;
+    if(!r.ok||!d.ok||!d.report)throw new Error(d.detail||"未能生成此片段分析");
+    if(d.token&&d.token!==own.token)throw new Error("结果会话不匹配");
+    const i=own.swings.length,s={i,swing_start:x.a,end:x.b,contact:d.contact,manual:true,thumb:(d.thumbs||{})[d.contact]||"",ball_speed_kmh:d.ball_speed_kmh??null,ball_speed:d.ball_speed,contact_evidence:d.contact_evidence};
+    own.swings.push(s);own.shotCache.set(i,{d,bounds:x});
+    $("#manualShotPanel").style.display="none";
+    renderReplayMarks();openShotDetail(own,s,i,d,x);
+  }catch(e){
+    if(session===own&&viewEpoch===epoch)$("#manualShotStatus").textContent="⚠️ "+e.message+"；已保留帧号，请重试。";
+  }finally{
+    if(session===own&&viewEpoch===epoch){overviewBusy=false;Object.values(manualFields).forEach(el=>el.disabled=false);$("#manualSubmit").disabled=!!manualInvalid(readManual());}
+  }
+};
+async function openShot(s,i){
+  if(!session||overviewBusy)return;
+  const own=session, epoch=++viewEpoch;
+  const cached=own.shotCache.get(i);
+  if(cached){openShotDetail(own,s,i,cached.d,cached.bounds);return;}
+  overviewBusy=true;overviewStatus.textContent=`正在分析第${i+1}拍…`;
+  try{
+    const fd=new FormData();fd.append("token",own.token);fd.append("seg_lo",s.swing_start);fd.append("seg_hi",s.end);fd.append("contact",s.contact_evidence&&!s.manual?-1:(Number.isInteger(s.contact)?s.contact:-1));if(!s.manual)fd.append("shot",Number.isInteger(s.i)?s.i:i);
+    const r=await fetch("/api/recompute",{method:"POST",body:fd}), d=await r.json();
+    if(session!==own||viewEpoch!==epoch)return;
+    if(!r.ok||!d.ok)throw new Error(d.detail||"分析失败");
+    if(d.token&&d.token!==own.token)throw new Error("结果会话不匹配");
+    const bounds={a:s.swing_start,b:s.end};
+    own.shotCache.set(i,{d,bounds});
+    openShotDetail(own,s,i,d,bounds);
+  }catch(e){if(session===own&&viewEpoch===epoch)overviewStatus.textContent="⚠️ "+e.message+"，请重试";}
+  finally{if(session===own&&viewEpoch===epoch)overviewBusy=false;}
+}
+function openShotDetail(own,s,i,d,bounds){
+  stopReplay();clearDraft();own.selected=i;
+  $("#resetBounds").hidden=!s.originalCut;own.thumbs=d.thumbs||{};own.window=d.window||[];
+  overview.style.display="none";detailNav.style.display="";
+  $("#detailShotLabel").textContent=`第${i+1}/${own.swings.length}拍`;
+  setupSegments(d);swingList.style.display="none";segHint.textContent="只调触球帧可保留自动准备段。修改起止时请留足引拍前与收拍后画面，恢复原起止会重新使用自动准备段。";
+  setContactSlider(d);paint(d);resetApplied(d,bounds);
+  const saved=own.drafts.get(i);
+  if(saved){segStart.value=saved.x.a;segEnd.value=saved.x.b;setDraftContactRange(saved.x.c);contactManual=saved.manual;draftChanged(["start","end","contact"]);}
+  result.style.display="block";window.scrollTo({top:0,behavior:"smooth"});
+}
+function clearDraft(){
+  Object.keys(previewTimers).forEach(k=>clearTimeout(previewTimers[k]));
+  Object.keys(frameControls).forEach(k=>previewSeq[k]=(previewSeq[k]||0)+1);
+  applied=null; batchBusy=false; contactManual=false; requestError="";
+  draftBanner.style.display="none"; recomputeBtn.disabled=true;
+  contactPreviewImg.style.display="none";
+  contactAdj.classList.remove("busy");
+}
 function activeSwing(contact){
   const sw=(session&&session.swings)||[];
-  if(!sw.length) return null;
-  let act=sw.find(s=>contact>=s.swing_start && contact<=s.end);
-  if(!act){ let best=1e9; sw.forEach(s=>{const e=Math.abs(s.contact-contact); if(e<best){best=e;act=s;}}); }
-  return act;
-}
-
-function setupSegments(d){
-  const sw=d.swings||[];
-  if(!sw.length || !d.n_frames){ segCard.style.display="none"; return; }
-  const maxF=d.n_frames-1;
-  segStart.min=0; segStart.max=maxF; segEnd.min=0; segEnd.max=maxF;
-  const act=activeSwing(d.contact)||sw[0];
-  segStart.value=act.swing_start; segEnd.value=act.end;
-  swingList.innerHTML="";
-  if(sw.length>1){
-    sw.forEach(s=>{
-      const f=document.createElement("div");
-      f.className="swingcard"+(s.i===act.i?" on":"");
-      f.dataset.i=s.i;
-      f.innerHTML=`<img src="${s.thumb||''}" alt="挥拍${s.i+1}"><div class="cap">挥拍 ${s.i+1}<br>${s.duration_s}s</div>`;
-      f.onclick=()=>{
-        // 立即高亮点击的这一拍(不等重算回来), 否则绿框会延迟到分析完成才移动
-        document.querySelectorAll("#swingList .swingcard").forEach(el=>el.classList.toggle("on",(+el.dataset.i)===s.i));
-        segStart.value=s.swing_start; segEnd.value=s.end; segShow(); applySegment();
-      };
-      swingList.appendChild(f);
-    });
-    segHint.innerHTML=`检测到 <b>${sw.length}</b> 个挥拍。点选要分析的一个；或展开手动微调起止。`;
-    swingList.style.display="";
-  }else{
-    segHint.innerHTML=`已自动定位挥拍区间。若起止不准，可展开手动调整起点/终点。`;
-    swingList.style.display="none";
-  }
-  segShow();
-  segCard.style.display="";
-}
-
-function nearestStripSrc(idx){
-  const fs=(session&&session.filmstrip)||{}; let best=null,bd=1e9;
-  for(const k in fs){ const dd=Math.abs((+k)-idx); if(dd<bd){bd=dd;best=fs[k];} }
-  return best;
-}
-function segShow(){
-  const fps=(session&&session.fps)||30, a=+segStart.value, b=+segEnd.value;
-  segStartImg.src=nearestStripSrc(a)||"";
-  segEndImg.src=nearestStripSrc(b)||"";
-  segStatus.textContent=`片段：第 ${a}–${b} 帧（约 ${((b-a)/fps).toFixed(1)} 秒）`;
-}
-function segClamp(which){
-  const maxF=((session&&session.nFrames)||1)-1, fps=(session&&session.fps)||30, gap=Math.max(1,Math.round(0.5*fps));
-  let a=+segStart.value, b=+segEnd.value;
-  if(which==="start" && a>b-gap){ b=Math.min(maxF,a+gap); segEnd.value=b; }
-  if(which==="end"   && b<a+gap){ a=Math.max(0,b-gap); segStart.value=a; }
-  segShow();
+  return sw.find(s=>contact>=s.swing_start&&contact<=s.end) ||
+    sw.reduce((best,s)=>!best||Math.abs(s.contact-contact)<Math.abs(best.contact-contact)?s:best,null);
 }
 function highlightActiveSwing(contact){
   const act=activeSwing(contact);
-  document.querySelectorAll("#swingList .swingcard").forEach(el=>{
-    el.classList.toggle("on", !!act && (+el.dataset.i)===act.i);
-  });
+  document.querySelectorAll("#swingList .swingcard").forEach(el=>el.classList.toggle("on",!!act&&+el.dataset.i===act.i));
 }
-function baseSegHint(){
-  const n=((session&&session.swings)||[]).length;
-  return n>1 ? `检测到 <b>${n}</b> 个挥拍。点选要分析的一个；或展开手动微调起止。`
-             : `已自动定位挥拍区间。若起止不准，可展开手动调整起点/终点。`;
+function setupSegments(d){
+  const sw=session.swings||[], act=activeSwing(d.contact);
+  session.hasSeg=!!(session.nFrames>1&&!session.restored&&session.token&&d.window);
+  segCard.style.display=session.hasSeg?"":"none";
+  swingList.innerHTML="";
+  if(!session.hasSeg)return;
+  const maxF=session.nFrames-1;
+  segStart.min=0;segStart.max=maxF;segEnd.min=0;segEnd.max=maxF;
+  segStart.value=act?act.swing_start:Math.max(0,d.window[0]);
+  segEnd.value=act?act.end:Math.min(maxF,d.window[1]);
+  if(sw.length>1){
+    sw.forEach(s=>{
+      const f=document.createElement("div");
+      f.className="swingcard"+(act&&s.i===act.i?" on":"");
+      f.dataset.i=s.i;
+      f.innerHTML=`<img src="${s.thumb||''}" alt="挥拍${s.i+1}"><div class="cap">挥拍 ${s.i+1}<br>${s.duration_s}s</div>`;
+      f.onclick=()=>{
+        if(batchBusy||!applied)return;
+        segStart.value=s.swing_start;segEnd.value=s.end;
+        setDraftContactRange(contactManual?+contactSlider.value:s.contact);
+        document.querySelectorAll("#swingList .swingcard").forEach(el=>el.classList.toggle("on",+el.dataset.i===s.i));
+        draftChanged(["start","end","contact"]);
+      };
+      swingList.appendChild(f);
+    });
+    segHint.innerHTML=`检测到 <b>${sw.length}</b> 个挥拍。选择片段或微调起止，最后统一重新计算。`;
+    swingList.style.display="";
+  }else{
+    segHint.textContent="已自动定位挥拍区间，可展开微调起止，最后统一重新计算。";
+    swingList.style.display="none";
+  }
 }
-async function applySegment(){
-  if(!session||!session.token){ segHint.innerHTML=`<span style="color:#c0392b">⚠️ 请先上传视频分析</span>`; return; }
-  const a=+segStart.value, b=+segEnd.value;
-  segStatus.textContent="重新分析该片段中…";
-  segHint.innerHTML="⏳ 正在重新分析所选挥拍…";     // 可见反馈(segStatus 在折叠区, 外面看不到)
-  segCard.style.opacity=".55"; segCard.style.pointerEvents="none";
-  try{
-    const fd=new FormData();
-    fd.append("token",session.token); fd.append("contact",-1);
-    fd.append("seg_lo",a); fd.append("seg_hi",b);
-    const r=await fetch("/api/recompute",{method:"POST",body:fd});
-    const d=await r.json(); if(!r.ok||!d.ok) throw new Error(d.detail||"分析失败，请重试");
-    refreshAfterRecompute(d);
-    segShow(); segHint.innerHTML=baseSegHint();
-  }catch(e){
-    segStatus.textContent="⚠️ "+e.message;
-    const expired=/过期|token|会话/.test(e.message);
-    segHint.innerHTML=`<span style="color:#c0392b">⚠️ ${expired?"会话已过期，请回到首页重新上传视频":e.message}</span>`;
-  }finally{ segCard.style.opacity=""; segCard.style.pointerEvents=""; }
+function setContactSlider(d){
+  if(session&&session.hasSeg){
+    session.window=d.window||[];
+    setDraftContactRange(d.contact);
+    contactAdj.style.display="";
+  }else contactAdj.style.display="none";
 }
-segStart.oninput=()=>{ segClamp("start"); scheduleExact("start"); };
-segEnd.oninput=()=>{ segClamp("end"); scheduleExact("end"); };
-segStart.onchange=applySegment;
-segEnd.onchange=applySegment;
-
-// 拖动时先用胶片条(0.4s粒度)秒回, 停顿~150ms 再向后端取该帧的精确缩略图覆盖, 做到逐帧精确预览
-let _exactTimer=null;
-function scheduleExact(which){ clearTimeout(_exactTimer); _exactTimer=setTimeout(()=>exactFrame(which), 150); }
-async function exactFrame(which){
-  if(!session||!session.token) return;
-  const img = which==="start"?segStartImg:segEndImg;
-  const idx = which==="start"?+segStart.value:+segEnd.value;
-  try{
-    const fd=new FormData(); fd.append("token",session.token); fd.append("idx",idx);
-    const r=await fetch("/api/frame",{method:"POST",body:fd});
-    const d=await r.json();
-    if(d&&d.ok&&d.thumb&&idx===(which==="start"?+segStart.value:+segEnd.value)) img.src=d.thumb;  // 仍是当前值才覆盖
-  }catch(e){}
+function setDraftContactRange(c){
+  // Server window is kept for instant previews; extend to selected bounds and old manual contact without silently moving it.
+  const w=session.window||[], a=+segStart.value,b=+segEnd.value;
+  contactSlider.min=Math.max(0,Math.min(a,b,c,w[0]??c));
+  contactSlider.max=Math.min(session.nFrames-1,Math.max(a,b,c,w[1]??c));
+  contactSlider.value=c;
 }
-
-contactSlider.oninput=()=>{
-  const f=contactSlider.value;
-  if(session&&session.thumbs[f]) $("#userContactImg").src=session.thumbs[f];
-  cstatus.textContent="第 "+f+" 帧（松开滑杆后重新分析）";
+function readDraft(){return {a:+segStart.value,b:+segEnd.value,c:+contactSlider.value};}
+function invalidDraft(x){
+  if(!session||session.restored||!session.hasSeg)return "请重新上传视频";
+  if(![x.a,x.b,x.c].every(Number.isInteger)||x.a<0||x.b>=session.nFrames||x.a>=x.b)return "起点必须早于终点";
+  if(x.c<x.a||x.c>x.b)return "触球帧不在片段内，请调整触球帧";
+  return "";
+}
+function canConfirm(){
+  return !!(session?.hasSeg && lastResult?.score_state && lastResult.contact_evidence && lastResult.contact_evidence.state!=="user_selected");
+}
+function draftDirty(x){return !!applied&&(x.a!==applied.a||x.b!==applied.b||x.c!==applied.c);}
+function nearestStripSrc(idx){
+  const fs=(session&&session.filmstrip)||{};let best=null,bd=Infinity;
+  for(const k in fs){const dd=Math.abs(+k-idx);if(dd<bd){bd=dd;best=fs[k];}}
+  return best;
+}
+function localPreview(which){
+  const idx=+frameControls[which].value, img=previewImages[which];
+  const src=(session.thumbs||{})[idx]||nearestStripSrc(idx);
+  if(src)img.src=src;else img.removeAttribute("src");
+  img.alt=(session.thumbs||{})[idx]?`第 ${idx} 帧`:`第 ${idx} 帧附近预览`;
+  if(which==="contact")img.style.display=src?"":"none";
+}
+function scheduleExact(which){
+  // Seeking the user's retained local blob needs no backend call.
+  clearTimeout(previewTimers[which]);
+  const own=session, idx=+frameControls[which].value;
+  const seq=previewSeq[which]=(previewSeq[which]||0)+1;
+  const zoom=which==="contact"&&contactAdj.classList.contains("reviewZoom");
+  if(!replayUrl||(!zoom&&own?.thumbs?.[idx])||!own?.tracking)return;
+  previewTimers[which]=setTimeout(()=>{
+    if(session!==own||batchBusy||previewSeq[which]!==seq)return;
+    const v=document.createElement("video");v.muted=true;v.playsInline=true;v.preload="auto";
+    const dispose=()=>{v.onseeked=v.onloadedmetadata=v.onerror=null;v.removeAttribute("src");v.load();};
+    v.onerror=dispose;
+    v.onloadedmetadata=()=>{if(session!==own){dispose();return;}v.currentTime=Math.min(frameTime(idx)+.1/own.fps,Math.max(0,v.duration-.001));};
+    v.onseeked=()=>{
+      if(session===own&&!batchBusy&&previewSeq[which]===seq&&+frameControls[which].value===idx&&v.videoWidth){
+        const c=document.createElement("canvas");c.width=zoom?Math.min(1280,v.videoWidth):180;c.height=Math.round(c.width*v.videoHeight/v.videoWidth);
+        c.getContext("2d").drawImage(v,0,0,c.width,c.height);
+        previewImages[which].src=c.toDataURL("image/jpeg",.82);
+        previewImages[which].alt="第 "+idx+" 帧附近本地预览";
+        if(which==="contact")contactPreviewImg.style.display="";
+      }
+      dispose();
+    };
+    v.src=replayUrl;
+  },140);
+}
+$("#resetBounds").onclick=()=>{
+  const cut=session?.swings?.[session.selected]?.originalCut;
+  if(!cut||batchBusy)return;
+  segStart.value=cut[0];segEnd.value=cut[1];setDraftContactRange(cut[2]);draftChanged(["start","end","contact"]);
 };
-contactSlider.onchange=async()=>{
-  if(!session||!session.token)return;
-  const f=contactSlider.value;
-  contactAdj.classList.add("busy"); cstatus.textContent="重新分析中…";
+function renderPractice(d){
+  const box=$("#trainingTips"), t=d.training;
+  box.innerHTML="";box.hidden=!t;
+  if(!t)return;
+  const el=(tag,txt,where=box)=>{const x=document.createElement(tag);x.textContent=txt;where.appendChild(x);return x;};
+  el("h3",t.title);el("p",t.note).className="sub";
+  for(const m of t.items){
+    const row=el("div","");row.style.cssText="background:#f3f8f4;border-radius:10px;padding:12px;margin:10px 0;font-size:14px";
+    el("strong",m.title+(m.frames?" · 第"+m.frames.join("–")+"帧":""),row);
+    el("div",m.observation,row);el("div",m.advice,row);
+    for(const id of m.source_ids){
+      const r=t.sources.find(x=>x.id===id);
+      if(!r||!/^https:\/\/www\.(usta|lta)\.(com|org\.uk)\//.test(r.url))continue;
+      const a=el("a",r.title+" ↗ ",row);a.href=r.url;a.target="_blank";a.rel="noreferrer noopener";a.style.cssText="display:block;font-size:13px;color:#14613e;margin-top:6px";
+    }
+  }
+}
+function updateDraft(){
+  if(!applied)return;
+  const x=readDraft(), invalid=invalidDraft(x), dirty=draftDirty(x);
+  segStatus.textContent=`片段：第 ${x.a}–${x.b} 帧（约 ${((x.b-x.a)/session.fps).toFixed(1)} 秒）`;
+  cstatus.textContent=batchBusy?"正在重新计算…":requestError||invalid||`${dirty?"待确认参数":lastResult?.score_state?contactDisplay(lastResult).label:"触球"}：第 ${x.c} 帧${dirty?"（待确认）":""}`;
+  draftBanner.style.display=dirty||batchBusy?"":"none";
+  draftBanner.textContent="下方仍显示上一份分析；新参数确认并计算完成后刷新。";
+  $("#keepAutomatic").disabled=batchBusy;
+  recomputeBtn.disabled=batchBusy||(!dirty&&!canConfirm())||!!invalid;
+  Object.values(frameControls).forEach(el=>el.disabled=batchBusy);
+  document.querySelectorAll("[data-step-for]").forEach(el=>el.disabled=batchBusy);
+  recomputeBtn.textContent=batchBusy?"计算中…":requestError?"重试计算":dirty?"确认调整并计算":canConfirm()?(lastResult?.contact_review?.prompt?"确认当前触球帧":"手动确认当前帧（可选）"):"已确认";
+  segCard.style.opacity=batchBusy?".65":"";
+  contactAdj.classList.toggle("busy",batchBusy);
+}
+function draftChanged(keys){
+  if(!applied||batchBusy)return;
+  requestError="";
+  if(keys.includes("start")||keys.includes("end"))setDraftContactRange(+contactSlider.value);
+  keys.forEach(k=>{localPreview(k);scheduleExact(k);});
+  updateDraft();
+}
+function resetApplied(d,bounds){
+  if(!session.hasSeg)return;
+  if(bounds){segStart.value=bounds.a;segEnd.value=bounds.b;}
+  setContactSlider(d);
+  applied=readDraft();requestError="";
+  Object.keys(frameControls).forEach(k=>{localPreview(k);scheduleExact(k);});
+  updateDraft();highlightActiveSwing(d.contact);
+}
+async function submitDraft(){
+  if(batchBusy||!applied)return;
+  const x=readDraft(), own=session, epoch=viewEpoch;
+  if(invalidDraft(x)||(!draftDirty(x)&&!canConfirm()))return;
+  batchBusy=true;requestError="";
+  Object.keys(frameControls).forEach(k=>{clearTimeout(previewTimers[k]);previewSeq[k]=(previewSeq[k]||0)+1;});
+  updateDraft();
   try{
-    const fd=new FormData();fd.append("token",session.token);fd.append("contact",f);
-    if(segCard.style.display!=="none"){ fd.append("seg_lo",segStart.value); fd.append("seg_hi",segEnd.value); }
-    const r=await fetch("/api/recompute",{method:"POST",body:fd});
-    const d=await r.json();
+    const fd=new FormData();fd.append("token",own.token);fd.append("seg_lo",x.a);fd.append("seg_hi",x.b);fd.append("contact",x.c);
+    const selectedShot=own.swings[own.selected];if(selectedShot?.contact_evidence&&!selectedShot.manual&&Number.isInteger(selectedShot.i))fd.append("shot",selectedShot.i);
+    const r=await fetch("/api/recompute",{method:"POST",body:fd}), d=await r.json();
+    if(session!==own||viewEpoch!==epoch)return;
     if(!r.ok||!d.ok)throw new Error(d.detail||"重算失败，请重试");
-    paint(d); highlightActiveSwing(d.contact);
-  }catch(e){cstatus.textContent="⚠️ "+e.message;}
-  finally{contactAdj.classList.remove("busy");}
-};
+    if(d.token&&d.token!==own.token)throw new Error("结果会话不匹配，请重试");
+    own.thumbs=d.thumbs||own.thumbs;
+    own.window=d.window||own.window;
+    paint(d);
+    batchBusy=false;
+    resetApplied(d,x);
+    if(own.selected!==null){
+      const sw=own.swings[own.selected];
+      if(sw){
+        if(!sw.manual&&(sw.swing_start!==x.a||sw.end!==x.b))clearHoops();
+        Object.assign(sw,{swing_start:x.a,end:x.b,contact:d.contact,thumb:d.thumbs?.[d.contact]||sw.thumb});
+        own.onlyClues=false;
+        for(const key of ["ball_speed_kmh","ball_speed","contact_evidence","view_evidence","score_state","review_priority"])if(key in d)sw[key]=d[key];
+      }
+      own.shotCache.set(own.selected,{d,bounds:{a:x.a,b:x.b}});own.drafts.delete(own.selected);
+      renderReplayMarks();
+    }
+  }catch(e){
+    if(session!==own||viewEpoch!==epoch)return;
+    requestError="⚠️ "+(/过期|token|会话/.test(e.message)?"会话已过期，请重新上传视频":e.message)+"；参数已保留";
+  }finally{
+    if(session===own&&viewEpoch===epoch){batchBusy=false;updateDraft();}
+  }
+}
+segStart.oninput=()=>draftChanged(["start"]);
+segEnd.oninput=()=>draftChanged(["end"]);
+contactSlider.oninput=()=>{contactManual=true;draftChanged(["contact"]);};
+document.querySelectorAll("[data-step-for]").forEach(btn=>btn.onclick=()=>{
+  if(batchBusy||!applied)return;
+  const el=document.getElementById(btn.dataset.stepFor);
+  el.value=Math.max(+el.min,Math.min(+el.max,+el.value+(+btn.dataset.step)));
+  el.oninput();
+});
+recomputeBtn.onclick=submitDraft;
 
+function scorePolicy(d){
+  const modern=!!d.score_state;
+  const standard=modern&&d.view_evidence?.standard===true&&d.view_evidence?.view==="side_hitting_arm";
+  const g=d.score_evidence||d.score_gate;
+  return {modern,standard,allowLegacy:!modern,gate:standard&&g&&Array.isArray(g.metrics)?g:null};
+}
+function shownReferenceScore(d){
+  const p=scorePolicy(d);
+  if(p.modern)return p.standard&&p.gate&&Number.isFinite(p.gate.overall_reference_median)?p.gate.overall_reference_median:null;
+  return typeof d.report?.score==="number"&&Number.isFinite(d.report.score)?d.report.score:null;
+}
+function addEvidenceRow(box,title,body){
+  const row=document.createElement("div");row.className="metric";
+  const label=document.createElement("b");label.textContent=title;
+  const description=document.createElement("div");description.className="sub";description.textContent=body;
+  row.appendChild(label);row.appendChild(description);box.appendChild(row);
+}
+function evidenceRows(d,box,p){
+  const v=d.view_evidence||{};
+  const ms=Array.isArray(v.metrics)?v.metrics:[];
+  ms.forEach(m=>{
+    if(!m.metric)return;
+    if(m.metric==="物理球速 km/h"&&d.ball_speed&&shotSpeed(d)===null)return;
+    if(m.metric==="技术分数（德约参考）"&&p.gate)return;
+    if(m.metric==="触球相位"){addEvidenceRow(box,m.metric,contactDisplay(d).label+(d.contact_evidence?.independent_match===true?"；图像候选吻合":"；尚无一致的独立图像证据"));return;}
+    if(m.metric==="网球轨迹（图像平面）"){
+      const ratio=Number.isFinite(m.coverage)?Math.round(100*m.coverage)+"%":"未知";
+      const hint=m.state==="available_2d"?"":"。请尽量让球全程清晰入画";
+      addEvidenceRow(box,"网球候选点","候选覆盖 "+ratio+"。候选可能来自背景或其他物体，覆盖率不能代表识别正确率。请对照原片核实"+hint+"。");
+      return;
+    }
+    if(m.state==="available_2d"){
+      const coverage=Number.isFinite(m.coverage)?` · 检测覆盖 ${Math.round(m.coverage*100)}%`:"";
+      addEvidenceRow(box,m.metric,"可观察二维图像特征"+coverage);
+    }else{
+      addEvidenceRow(box,m.metric,"暂缺可靠数据"+(m.suggested_capture?"；建议："+m.suggested_capture:""));
+    }
+  });
+  if(Array.isArray(d.observations_2d)&&d.observations_2d.length){
+    addEvidenceRow(box,"画面内动作测量","只使用清楚可见的关节。角度和距离为图像投影，范围为整个当前挥拍片段内的10%–90%观察值，无技术评分。");
+    for(const m of d.observations_2d){
+      let msg=m.state==="observed_2d"&&Array.isArray(m.range_p10_p90)?`观察范围 ${m.range_p10_p90[0]}–${m.range_p10_p90[1]} ${m.unit}；可见覆盖 ${Math.round(100*m.coverage)}%`:"整拍可见性不足。"+(m.capture_hint||"建议完整入镜。");
+      if(Array.isArray(m.contact_range))msg+=(m.state==="observed_2d"?"；":" 仅局部可见，")+`触球附近中位数范围 ${m.contact_range[0]}–${m.contact_range[1]} ${m.unit}`;
+      addEvidenceRow(box,m.label,msg);
+    }
+  }
+  if(!ms.length)addEvidenceRow(box,"二维观察","未提供指标可用性数据；建议持拍手侧面拍摄、全身及球拍入镜。");
+  if(shotSpeed(d)!==null)addEvidenceRow(box,"球速（相机平面估测）",speedDescription(d)+"；阈值/球径假设范围并非置信区间，未校准为真实三维球速。");
+  if(d.ball_speed&&shotSpeed(d)===null)addEvidenceRow(box,"球速",d.ball_speed.reason||"暂无可用速度估测。");
+  if(p.gate){
+    if(p.gate.hand_conflict)addEvidenceRow(box,"持拍手待确认","请重新选择左右手后分析。自动判断不一致，暂不评分。");
+    if(p.gate.contact_supported===false){
+      const e=d.contact_evidence||{};
+      const why={scene_boundary:"球路跨越了镜头切换。",outside_segment:"转向点不在所选片段内。",
+        no_direct_color_pair:"转向前后没有成对的直接彩色球点。",
+        no_visible_same_frame_pair:"转向附近未能在同一帧核实球与手腕的距离。"};
+      const msg=e.state==="user_selected"?"手选帧缺少一致的图像证据。":["local_turn_preview","ball_turn_preview"].includes(e.pose_preview)?
+        (e.local_turn?.coarse?"来球和出球轨迹支持粗估，尚未核实拍面。":"球路转向只用于估计时间。"):why[e.support_veto]||"触球位置缺少一致的图像证据。";
+      addEvidenceRow(box,"评分条件",msg+"可继续逐帧对比，暂不提供严格百分制评分。");
+    }
+    for(const m of p.gate.metrics){
+      const r=m.value_range, sr=m.score_sensitivity_range;
+      const hasRange=a=>Array.isArray(a)&&a.length===2&&a.every(Number.isFinite);
+      const unit=(d.report.items||[]).find(x=>x.key===m.key)?.unit||"";
+      const status=m.state==="stable"?"稳定参考":hasRange(r)?"观察值波动，暂不评分":"暂无可靠测量";
+      let desc=(m.reason||[]).includes("below_one_frame_resolution")?"发力时差不足一帧，暂不评分":status;
+      desc+=(hasRange(r)?`；测量敏感性范围 ${r[0]}–${r[1]}${unit}`:"");
+      if(m.state==="stable"&&Number.isFinite(m.score_reference_median))desc+=`；参考相似度约 ${m.score_reference_median}/100`+(hasRange(sr)?`（敏感性范围 ${sr[0]}–${sr[1]}）`:"");
+      if(m.reason?.includes("incomplete_window"))desc+="；准备或随挥不足，请保留完整动作。";
+      if(m.reason?.includes("local_visibility_gap")||m.reason?.includes("visibility_insufficient"))desc+="；请确保"+(["rot_pre_frac","xfactor_magnitude"].includes(m.key)?"双肩和双髋":"肩髋及持拍侧肘腕")+"连续入镜。";
+      if(m.reason?.includes("local_visibility_gap")&&["contact_forward","contact_height"].includes(m.key))desc+=" 所选触球帧的肩髋或持拍手腕不可见。";
+      if(m.reason?.includes("loading_too_short"))desc+="。前挥采样帧数不足，请保留引拍过程并提高录制帧率。";
+      if(m.reason?.includes("presentation_timing_unreliable"))desc+="。时间戳不均匀或缺失，无法核对时序。";
+      if(m.reason?.includes("view_not_validated"))desc+=" 当前机位只显示可见的二维观察。";
+      else if(m.reason?.includes("contact_evidence_unconfirmed"))desc+=" 缺少独立的触球证据。";
+      if(m.advice_note)desc+="；"+m.advice_note;
+      if(["contact_forward","contact_height"].includes(m.key))desc+="；取估计手腕位置，与真实拍头触球点无直接测量关系。";
+      addEvidenceRow(box,modernMetricLabel(m.key,m.label||m.key||"参考指标"),desc);
+    }
+  }
+}
+function frameHint(item){
+  const why=item.reason||[];
+  if(why.includes("order"))return "躯干与手臂的峰值相差不足一帧或先后不稳定，无法区分。";
+  if(why.includes("motion"))return "前挥动作证据不足，可能需要更完整的挥拍片段。";
+  if(why.includes("trunk"))return "肩或髋在关键时段不可见。";
+  if(why.includes("arm")||why.includes("wrist"))return "持拍手臂或躯干在关键时段不可见。";
+  if(why.includes("geometry"))return "骨架深度或比例不稳定，暂不能估算。";
+  if(why.includes("spread"))return "相邻画面估计变化过大，暂不显示这一项。";
+  if(why.includes("confirm"))return "缺少可靠的触球时刻，暂不能估算。";
+  return item.hint;
+}
+function renderReview(d, box) {
+  const hint=d.contact_review, own=session, i=own?.selected;
+  contactAdj.classList.remove("reviewZoom");
+  if(!hint?.prompt || !own?.hasSeg || !Number.isInteger(i) || own.restored)return;
+  const map=own.reviewActions||(own.reviewActions=new Map());
+  const panel=document.createElement("div");
+  box.appendChild(panel);
+  function jump(){
+    if(batchBusy||session!==own||own.selected!==i)return;
+    map.set(i,"opened");draw();
+    contactAdj.classList.add("reviewZoom");
+    const cancel=$("#keepAutomatic");
+    cancel.hidden=false;
+    cancel.onclick=()=>{
+      if(batchBusy||session!==own||own.selected!==i||!applied)return;
+      map.set(i,"skip");contactManual=false;requestError="";
+      own.drafts.delete(i);
+      segStart.value=applied.a;segEnd.value=applied.b;setDraftContactRange(applied.c);
+      contactAdj.classList.remove("reviewZoom");
+      cancel.hidden=true;
+      draftChanged(["start","end","contact"]);draw();
+      panel.scrollIntoView({block:"center"});
+    };
+    scheduleExact("contact");
+    contactSlider.focus({preventScroll:true});contactAdj.scrollIntoView({block:"center"});
+  }
+  function button(id,label,click){
+    const b=document.createElement("button");
+    b.type="button";b.id=id;b.textContent=label;b.onclick=click;panel.appendChild(b);
+  }
+  function draw(){
+    const status=map.get(i);
+    panel.replaceChildren();panel.className="reviewOptions";
+    if(status){
+      panel.id="reviewStatus";
+      const span=document.createElement("span");
+      span.textContent=status==="skip"?"本拍已跳过，保留自动结果。":status==="later"?"已留到稍后，本次分析内可返回。":"可在下方逐帧查看，未提交时保留原结果。";
+      panel.appendChild(span);
+      button("revisitFrame","手动选帧",jump);
+      return;
+    }
+    panel.id="contactPrompt";
+    const msg=document.createElement("p");
+    msg.textContent="第 "+hint.interval.join("–")+" 帧附近球路转向。如果看清了触球瞬间，确认后可能补充粗估项。看不清可跳过。";
+    panel.appendChild(msg);
+    button("reviewNow","查看原帧",jump);
+    button("reviewLater","稍后再看",()=>{if(!batchBusy){map.set(i,"later");draw();}});
+    button("reviewSkip","跳过确认",()=>{if(!batchBusy){map.set(i,"skip");draw();}});
+  }
+  draw();
+}
+
+
+function renderMotion(d,p){
+  const box=$("#motionEstimate"), m=d.motion_estimate;
+  box.replaceChildren();
+  const limited=!!(p.modern&&!p.standard&&m?.trace?.version&&m.count===0);
+  box.hidden=!(((p.standard&&p.gate)||limited)&&m&&m.contact===d.contact&&Array.isArray(m.items)&&m.items.length===5);
+  contactAdj.classList.remove("reviewZoom");
+  $("#keepAutomatic").hidden=true;
+  if(box.hidden)return;
+  function add(tag,txt,where=box,cls=""){
+    const e=document.createElement(tag);e.textContent=txt;e.className=cls;where.appendChild(e);return e;
+  }
+  add("h3","五项动作对比 · "+m.count+"/5 项可估");
+  if(limited){
+    add("p","这一机位仅提供二维观察。请从持拍侧正侧面拍下完整挥拍。",box,"sub");
+    const limits=["躯干与手臂在斜视下容易重叠","肩髋转角受透视影响","无法核对前后深度","画面高度仅供二维观察","转体比例未做跨机位验证"];
+    m.items.forEach((item,i)=>{
+      const row=add("div","",box,"motionLine");
+      add("span",item.label,row);add("b","暂缺",row,"motionScore");add("span",limits[i],row,"motionHint");
+    });
+    return;
+  }
+  renderReview(d,box);
+  const how=m.source==="manual"?"按你确认的第 "+d.contact+" 帧估算":m.source==="flight"?"用第 "+m.flight_interval.join("–")+" 帧间的球路转向粗估":m.source==="image"?"按图像候选第 "+d.contact+" 帧估算":"按前挥范围暂估";
+  add("p",how+(m.independent?"。":"。球轨尚未独立证实触球。"),box,"sub");
+  add("p","五档表示与德约样本的相似程度，不评价动作好坏。原帧观测也有单机位误差。",box,"sub");
+  for(const item of m.items){
+    const row=add("div","",box,"motionLine");
+    add("span",item.label,row);
+    const ok=Number.isInteger(item.score)&&item.score>=1&&item.score<=5;
+    add("b",ok?item.score+" / 5":"暂缺",row,"motionScore");
+    if(!ok){
+      add("span",frameHint(item),row,"motionHint");
+    }else{
+      const a=item.audit, notes=[];
+      if(a){
+        notes.push(item.basis==="estimated"?"估算":"原帧观测");
+        notes.push("可见 "+a.raw_count+"/"+a.span_frames+" 帧");
+        notes.push(item.confidence==="medium"?"中等把握":"把握较低");
+      }
+      if(item.span[0]!==item.span[1])notes.push("约 "+item.span[0]+"–"+item.span[1]+" 档");
+      add("span",notes.join(" · "),row,"motionHint");
+      const why={sparse:"局部有缺失，采用可见帧的中位数",extended:"已补看相邻原帧",partial:"片头或片尾略短，只按已拍到的部分估算",
+        close_peaks:"两组峰值接近，无法分清谁先发力",axis_check:"按画面核对模型投影，深度仍有误差",
+        fast_height:"手腕正快速升降，相差一帧可能改变档位"};
+      const reasons=(item.modes||[]).map(x=>why[x]).filter(Boolean);
+      if(a?.fill_ids?.length)reasons.unshift("短时遮挡，已用相邻可见点估算");
+      if(reasons.length)add("span",reasons.join("。")+"。",row,"motionHint");
+    }
+  }
+  const more=add("details","",box,"sub");
+  add("summary","这些分数怎么算？",more);
+  if(m.trace?.pts_s){
+    const save=add("button","下载本拍诊断（不含视频）",more);
+    save.id="exportTrace";save.type="button";save.style.minHeight="44px";
+    save.onclick=()=>{
+      const data={version:m.trace.version,hand:d.hand,view:d.view_evidence?.view,
+        motion:m,strict:d.score_evidence?.metrics,contact:d.contact_evidence,
+        review:d.contact_review,observations:d.observations_2d};
+      const file=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+      const url=URL.createObjectURL(file),a=document.createElement("a");
+      a.href=url;a.download="SmartTennis-R13-frame-"+d.contact+".json";a.click();
+      setTimeout(()=>URL.revokeObjectURL(url),30000);
+    };
+    add("p","仅在本机保存选帧、动作特征和评分依据。请自行决定是否与教练分享。",more);
+    add("p","可见帧数只统计所需关节均清楚的原帧。把握程度为规则分级，未经概率校准。当前粗估检查第 "+m.bounds.join("–")+" 帧。",more);
+  }
+  add("p","每项看与内置德约样本中间一半的距离，用该项第 10 至 90 百分位间距作单位。5 除以（1 加距离），取整到 1–5 分。转体占比两侧都比较。此处和下方严格百分制单独计算，不能直接换算。",more);
+  add("p","躯干和手臂比较运动峰值的先后，肩髋分离取准备阶段到所选帧的最大幅度，手腕两项看相对髋部的位置，转体看该帧前的占比。手腕不能代表拍面触球点。训练建议另列。",more);
+  add("p","检查第 "+m.contact+" 帧周围的估计变化。变化过大、关键关节被挡或片段不足会逐项提示。"+(m.isolated_fills?.length?"仅用短缺前后的可见关节做保形插值，插值不支持严格分。":""),more);
+}
 function paint(d){
-  $("#score").innerHTML=d.report.score+'<small>/100</small>';
-  $("#summary").textContent=d.report.summary;
-  if(d.seq_warn){$("#seqWarnText").textContent=d.seq_warn; $("#seqWarn").style.display="";}
+  const p=scorePolicy(d), score=shownReferenceScore(d);
+  renderPractice(d);
+  renderMotion(d,p);
+  $("#availableCount").textContent=Number.isInteger(d.available_2d)?"二维可看 "+d.available_2d+" / 5 项　·　严格参考分可用 "+(p.gate?.stable_count||0)+" / 5 项":"";
+  $("#obsHint").textContent=Array.isArray(d.observation_bounds)?"本次分析用第 "+d.observation_bounds.join("–")+" 帧。收短片尾会保留原始准备区，修改起点会重新确定准备区。":"";
+  $("#score").style.display=score===null?"none":"";
+  $("#score").innerHTML=score===null?"":score+'<small>/100</small>';
+  $("#scoreLabel").textContent=p.modern?(p.standard?"德约参考相似度 · 严格百分制":"当前机位 · 二维观察"):"";
+  const ready=p.gate?.metrics?.filter(m=>m.state==="stable"&&Number.isFinite(m.score_reference_median)).length;
+  const countLabel=Number.isInteger(ready)?"严格比较 "+ready+" / "+p.gate.metrics.length+" 项。":"";
+  $("#summary").textContent=p.modern?(p.standard?countLabel+"单机位估计有误差，稳定仅表示选帧附近变化较小，不代表技术水平。"+(score===null?" 严格综合分暂不提供。":Array.isArray(p.gate?.overall_reference_range)?` 综合参考范围 ${p.gate.overall_reference_range[0]}–${p.gate.overall_reference_range[1]}。`:""):"当前机位尚未验证，不提供技术综合分或确定的纠错结论。可查看逐帧画面和有支持的二维观察项目。"):d.report.summary;
+  if(p.gate?.hand_conflict)$("#summary").textContent="持拍手判断不一致，请重新分析并指定左右手，暂不评分。";
+  const evidence=d.view_evidence?.metrics||[];
+  const observable=name=>evidence.some(m=>m.metric===name&&m.state==="available_2d");
+  const clockUnreliable=["variable","unknown"].includes(d.clock_state);
+  const overlayReady=!p.modern||(p.standard&&observable("肩髋运动（图像平面）")&&observable("手腕轨迹（图像平面）"));
+  const incomplete=p.gate?.metrics.some(m=>m.reason?.includes("incomplete_window")||m.reason?.includes("local_visibility_gap"));
+  const curveReady=overlayReady&&!clockUnreliable&&!incomplete&&!p.gate?.hand_conflict&&p.gate?.contact_supported!==false;
+  $("#legacyCurveCard").style.display="";
+  $("#legacyScrubCurve").style.display="";
+  $("#curveIntro").textContent=p.modern?(curveReady?"横轴为相对击球的挥拍相位，实线=你，虚线=德约。根据当前视频估计的运动时序，仅作动作观察。":clockUnreliable?"视频时间戳不均匀或无法核验，暂不显示精细动力链时序。":"当前机位或关节可见性不足。建议持拍手侧面、全身入画后查看完整动力链曲线。"):"横轴=挥拍相位（0=击球，-1=前挥起点），DTW 对齐。实线=你，虚线=德约；看各色高峰的先后。";
+  $("#chartImg").style.display=curveReady&&d.kinetic_chart?"":"none";
+  $("#scrubCurveTitle").textContent=curveReady?"发力传递曲线：绿线随滑杆移动":"发力传递曲线：当前画面不足以估计";
+  $("#scrubCurveIntro").textContent=p.modern?(curveReady?"绿=身体(髋+肩)，红=手臂(腕)。实线=你，虚线=德约；对照相位与运动峰值，非实测力矩或标准动作判定。":"请使用持拍手一侧侧面拍摄，全身及持拍手入画。"):"绿=身体(髋+肩)，红=手臂(腕)；实线=你，虚线=德约，拖动滑杆观察两者运动时序。";
+  $("#scrubMini").style.display=curveReady&&d.sequence_chart?"":"none";
+  $("#scrubIntro").textContent=p.modern?"可对照 21 个估计相位，闪电标记为当前选择的触球位置（第 14 格）。缺少的相位留空。":"拖滑杆，你和德约按同一挥拍相位同步逐帧——引拍↔引拍、击球↔击球已对齐。亲眼看两人每个阶段的差别。";
+  if(!curveReady&&p.standard&&!clockUnreliable){
+    const note=incomplete?"片段不完整或关键关节受遮挡，暂不显示发力曲线。":"触球或持拍手证据不足，暂不显示发力曲线。";
+    $("#curveIntro").textContent=note; $("#scrubCurveIntro").textContent=note;
+  }
+  if(clockUnreliable||d.seq_warn){$("#seqWarnText").textContent=clockUnreliable?"视频时间戳不均匀或不可核验；保留逐帧对比，暂不展示精细发力时序和球速。":d.seq_warn; $("#seqWarn").style.display="";}
   else $("#seqWarn").style.display="none";
   if(d.user_contact){$("#userContactImg").src=d.user_contact;
     $("#djokoContactImg").src=d.djokovic_contact||"/assets/djokovic_contact.jpg";
-    $("#contactCard").style.display="";}
-  else $("#contactCard").style.display="none";
-  cstatus.textContent="当前击球帧：第 "+d.contact+" 帧";
+    $("#contactFrames").style.display="";}
+  else $("#contactFrames").style.display="none";
+  $("#contactCard").style.display=d.user_contact||(session&&session.hasSeg)?"":"none";
+  const cLabel=p.modern?contactDisplay(d):null;
+  $("#contactHeading").textContent=cLabel?cLabel.phase:"击球瞬间";
+  $("#contactCaption").textContent=cLabel?"你的当前选定画面与德约参考，黄线为估计骨架。单帧画面不能独立证实触球。":"你与德约的击球定格，黄线为识别到的骨架。";
+  const q=d.contact_evidence?.local_turn;
+  if(q?.state==="turn_preview"&&d.contact_evidence.state!=="user_selected"&&q.frame===d.contact){
+    if(q.method==="two_flights"){
+      const obs=q.observed_center?"所选帧有球点候选。":"所选帧缺少球点，仅用前后球路估计时间，未补画球。";
+      const rim=q.rim?.status==="near_rim"?"有附近拍框候选。":"未核实拍面。";
+      $("#contactCaption").textContent="前后球路在第 "+q.interval.join("–")+" 帧附近转向。"+obs+rim;
+    }else $("#contactCaption").textContent="初选第 "+q.original+" 帧。附近原片显示球路在第 "+q.frame+" 帧附近折返。"+(q.rim?.status==="near_rim"?"检测到近旁拍框候选。":"未在同帧核实拍面。");
+  }
+  if(d.contact_has_pose===false)$("#contactCaption").textContent="选定帧未识别到骨架，保留该帧原画。";
+  $("#overlayHeading").textContent=cLabel?"影子对比（"+cLabel.phase+"）":"影子对比（击球瞬间）";
+  cstatus.textContent=(cLabel?cLabel.label:"当前击球帧")+"：第 "+d.contact+" 帧";
   $("#chartImg").src=d.kinetic_chart;
-  if(d.shadow_overlay){$("#overlayImg").src=d.shadow_overlay;$("#overlayCard").style.display="";}
-  else $("#overlayCard").style.display="none";
+  $("#overlayCard").style.display="";
+  $("#overlayIntro").textContent=p.modern?(overlayReady&&d.shadow_overlay?"蓝=你，橙=德约。模型估计姿态、视角归一化后的叠加示意；拍摄角度和遮挡仍会影响结果。":"当前机位或关节可见性不足，重新选择侧面全身视频可查看影子叠加。"):"蓝=你，橙=德约。按估计姿态与身材归一化后叠加。";
+  if(d.shadow_overlay&&overlayReady){$("#overlayImg").src=d.shadow_overlay;$("#overlayImg").style.display="";}
+  else $("#overlayImg").style.display="none";
 
   // 同步逐帧 scrubber
   const su=d.scrub_user||[], sd=d.scrub_djoko||[], sp=d.scrub_phases||[], ax=d.seq_axis;
   const scrubCard=$("#scrubCard"), slr=$("#scrubSlider"), seqLine2=$("#seqLine2");
-  if(su.length && sd.length){
+  if(su.length || sd.length){
     scrubCard.style.display="";
     if(d.sequence_chart)$("#scrubMini").src=d.sequence_chart;   // 滑杆正下方的小时间轴(同屏可见)
-    slr.max=su.length-1;
+    slr.max=Math.max(su.length,sd.length)-1;
     let ci=0,best=9; sp.forEach((v,i)=>{if(Math.abs(v)<best){best=Math.abs(v);ci=i;}});
     slr.value=ci;
     const upd=()=>{const i=+slr.value;
-      if(su[i])$("#scrubUser").src=su[i];
-      if(sd[i])$("#scrubDjoko").src=sd[i];
+      const showFrame=(selector,src,label)=>{
+        const el=$(selector);el.alt=src?label:label+"：当前相位无图像";
+        if(src)el.src=src;else el.removeAttribute("src");
+        el.onerror=()=>{el.removeAttribute("src");el.alt=label+"：图像不可用";};
+      };
+      showFrame("#scrubUser",su[i],"你的动作");showFrame("#scrubDjoko",sd[i],"德约参考");
       const ph=sp[i]!=null?sp[i]:0;
-      $("#scrubPhase").textContent=Math.abs(ph)<0.04?"⚡ 击球瞬间"
+      $("#scrubPhase").textContent=Math.abs(ph)<0.04?(cLabel?"⚡ "+cLabel.phase:"⚡ 击球瞬间")
         :(ph<0?`引拍/前挥中（击球前 ${Math.abs(ph).toFixed(2)}）`:`随挥（击球后 ${ph.toFixed(2)}）`);
+      if(!su[i])$("#scrubPhase").textContent+=" · 此相位缺少原片画面";
+      const sourceFrame=d.scrub_source_frames?.[i];
+      if(Number.isInteger(sourceFrame))$("#scrubPhase").textContent+=" · 原片第 "+sourceFrame+" 帧"+(i&&d.scrub_source_frames[i-1]===sourceFrame?"（同前一格）":"");
       // 同步竖线: 当前相位→像素x, 画在滑杆正下方的发力时间轴上(同屏可见)
-      if(ax){const left=(ax.left+(ph-ax.xmin)/(ax.xmax-ax.xmin)*(ax.right-ax.left))*100;
-        seqLine2.style.left=left.toFixed(1)+"%"; seqLine2.style.opacity=1;}
+      if(ax&&curveReady&&d.sequence_chart){const left=(ax.left+(ph-ax.xmin)/(ax.xmax-ax.xmin)*(ax.right-ax.left))*100;
+        seqLine2.style.left=left.toFixed(1)+"%"; seqLine2.style.opacity=1;} else seqLine2.style.opacity=0;
     };
     slr.oninput=upd; upd();
-  } else {scrubCard.style.display="none"; if(seqLine2)seqLine2.style.opacity=0;}
+  } else {scrubCard.style.display="none"; $("#scrubUser").removeAttribute("src");$("#scrubDjoko").removeAttribute("src"); if(seqLine2)seqLine2.style.opacity=0;}
 
-  const rotIt=(d.report.items||[]).find(x=>x.key==="rot_pre_frac"), sc=$("#seqCard");
+  const legacyRot=(d.report.items||[]).find(x=>x.key==="rot_pre_frac"), gateRot=p.gate?.metrics.find(x=>x.key==="rot_pre_frac");
+  const rotIt=p.modern?(legacyRot?{...legacyRot,locked:gateRot?.state!=="stable",value:gateRot?.value_median}:null):legacyRot, sc=$("#seqCard");
+  $("#seqIntro").textContent=p.modern?"显示估计的击球前转体比例，和德约参考样本作对照；当前画面不足时保留功能但不输出个人判定。":"身体(髋+肩)的转动有多少发生在击球之前，和参考样本比较。";
   const rotBar=$("#rotBar"); rotBar.innerHTML="";
   const mkbar=(name,frac,dim)=>{const pre=Math.round(frac*100), post=100-pre;
     return `<div style="display:flex;align-items:center;gap:10px;margin-top:8px;opacity:${dim?0.9:1}">
@@ -483,7 +1313,7 @@ function paint(d){
   if(rotIt){
     if(rotIt.locked){
       rotBar.innerHTML=mkbar("德约",rotIt.median,true)+
-        `<div class="sub" style="margin-top:10px">🔒 你的转体时机需<b>慢动作视频</b>解锁——当前帧率下该数值受采样影响不可靠。用手机慢动作模式(120/240fps)拍摄即可。</div>`;
+        `<div class="sub" style="margin-top:10px">${p.modern?"当前数据未通过稳定性检查。建议使用持拍侧全身视频并保证真实速度及清晰帧率。":"你的转体时机需慢动作视频（120/240fps）解锁。"}</div>`;
     }else{
       rotBar.innerHTML=mkbar("你",rotIt.value,false)+mkbar("德约",rotIt.median,false);
     }
@@ -493,11 +1323,19 @@ function paint(d){
     let note=sc.querySelector(".seqnote");
     if(!note){note=document.createElement("div");note.className="seqnote";sc.appendChild(note);}
     // 不下"紊乱"硬判决: 25-30fps 下精细顺序不可靠, 只如实呈现, 由你自己对照
-    note.innerHTML="说明：手臂三段（上臂/前臂/手腕）峰值常相差不到一帧，普通手机帧率下难以精确分辨先后——所以这里只如实展示测到的时刻，<b>用慢动作(120/240fps)拍摄可显著提升精度</b>。";
-  } else sc.style.display="none";
+    if(p.modern)note.textContent="转体比例采用单向参考规则，达到参考四分位下界即满分。比例更高不表示动作更好。";
+    else note.innerHTML="说明：手臂三段（上臂/前臂/手腕）峰值常相差不到一帧，普通手机帧率下难以精确分辨先后——所以这里只如实展示测到的时刻，<b>用慢动作(120/240fps)拍摄可显著提升精度</b>。";
+  } else {sc.style.display="";rotBar.textContent="暂无可靠转体时机数据，建议重新拍摄持拍手侧面全身视频。";}
 
   const box=$("#metrics");box.innerHTML="";
-  d.report.items.forEach(it=>{
+  $("#metricsTitle").textContent=p.modern?"可用观察与参考指标":"逐项诊断";
+  $("#metricsIntro").textContent=p.modern?"只展示当前机位与数据支持的项目。手腕距离和高度均是姿态模型估计，不代表实际球拍触球点。":"绿带 = 德约正手的正常区间";
+  if(p.modern)evidenceRows(d,box,p);
+  const displayedItems=d.report.items||[];
+  displayedItems.forEach(it=>{
+    const gm=p.modern?p.gate?.metrics.find(m=>m.key===it.key):null;
+    if(p.modern&&(!gm||!Number.isFinite(gm.value_median))){addEvidenceRow(box,modernMetricLabel(it.key,it.label||it.key||"参考指标"),"当前数据不足，暂无可靠比较。");return;}
+    if(p.modern)it={...it,label:modernMetricLabel(it.key,it.label),value:gm.value_median,score:gm.score_reference_median,locked:false,status:gm.reference_direction,tip:gm.advice_note|| (gm.state==="stable"?"当前观察与德约参考样本比较；请结合上方逐帧画面。":"该项测量波动，区间仅供观察，暂不评分。")};
     // 区间可视化范围：留出边距
     const span=Math.max(it.band_hi-it.band_lo,1e-6);
     const lo=it.band_lo-span*0.8, hi=it.band_hi+span*0.8, rng=hi-lo;
@@ -510,10 +1348,11 @@ function paint(d){
           <span class="name">${it.label}</span>
           ${it.locked
             ? `<span class="badge" style="background:#eef1f0;color:#7d8783">🔒 慢动作解锁</span>`
-            : (()=>{const sc=Math.round(it.score);
-                const st={in_band:'理想区',acceptable:'合格',above:'偏高',below:'偏低'}[it.status]||'';
+            : (()=>{const sc=it.score===null?null:Math.round(it.score);
+                if(p.modern&&sc===null)return '<span class="badge" style="background:#eef1f0;color:#7d8783">仅观察</span>';
+                const st={in_band:'参考区',acceptable:'合格',near_reference:'接近参考',above:'偏高',below:'偏低'}[it.status]||'';
                 const c=sc>=80?['#e6f4ea','#1a7f43']:sc>=60?['#fdf3e3','#b97a1a']:['#fdeaea','#c0392b'];
-                return `<span class="badge" style="background:${c[0]};color:${c[1]}">${sc}分 · ${st}</span>`})()}
+                return `<span class="badge" style="background:${c[0]};color:${c[1]}">${sc}分${st?' · '+st:''}</span>`})()}
         </div>
         <div class="val">你 ${it.value}${unit} <span style="color:var(--muted);font-weight:500">· 德约 ${it.band_lo}~${it.band_hi}${unit}</span></div>
         <div class="track">
@@ -537,7 +1376,12 @@ function _idbOpen(){
 async function _idbSet(k,v){ const db=await _idbOpen(); return new Promise((res,rej)=>{const tx=db.transaction("kv","readwrite"); tx.objectStore("kv").put(v,k); tx.oncomplete=()=>res(); tx.onerror=()=>rej(tx.error);}); }
 async function _idbGet(k){ const db=await _idbOpen(); return new Promise((res,rej)=>{const rq=db.transaction("kv","readonly").objectStore("kv").get(k); rq.onsuccess=()=>res(rq.result); rq.onerror=()=>rej(rq.error);}); }
 async function _urlToDataURL(u){ const b=await (await fetch(u)).blob(); return await new Promise((res,rej)=>{const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=()=>rej(fr.error); fr.readAsDataURL(b);}); }
-function _slim(d){ return {...d, thumbs:undefined, filmstrip:undefined}; }  // 丢掉需联网重算的滑杆预览, 省体积
+function _slim(d){
+  const m=d.motion_estimate;
+  const motion_estimate=m?.trace ? {...m,trace:{version:m.trace.version},
+    items:m.items.map(it=>({...it,audit:it.audit&&{raw_count:it.audit.raw_count,span_frames:it.audit.span_frames,fill_ids:it.audit.fill_ids}}))}:m;
+  return {...d,motion_estimate,thumbs:undefined,filmstrip:undefined};
+}  // 丢掉需联网重算的滑杆预览, 省体积
 
 let _persistTimer=null;
 function schedulePersist(){ clearTimeout(_persistTimer); _persistTimer=setTimeout(persistCurrent, 600); }
@@ -545,7 +1389,7 @@ async function persistCurrent(){
   if(!lastResult || !lastResult.token) return;
   const d=lastResult;
   const entry={ id:d.token, savedAt:Date.now(),
-    score:(d.report&&d.report.score!=null)?d.report.score:null, contact:d.contact, label:"正手",
+    score:shownReferenceScore(d), contact:d.contact, label:d.score_state?"正手参考":"正手",
     thumb:d.user_contact||d.djokovic_contact||null, d:_slim(d),
     djoko_b64:_djokoB64||null, djoko_contact_b64:_djokoContactB64||null };
   try{                                               // 关键: 立刻写库, 不等德约图抓取(手机抓图慢/被挡也不丢历史)
@@ -587,7 +1431,7 @@ async function renderHistory(){
   hist.forEach(e=>{
     const div=document.createElement("div"); div.className="histcard";
     div.innerHTML=`<img src="${e.thumb||''}" alt="历史"><div class="histmeta">`+
-      `<div class="hs">${e.score!=null?e.score+'<small>/100</small>':'—'}</div>`+
+      `<div class="hs">${e.score!=null&&(!e.d?.score_state||shownReferenceScore(e.d)!==null)?e.score+'<small>/100</small>':'—'}</div>`+
       `<div class="ht">${e.label||''} · 击球第${e.contact}帧 · ${_ago(e.savedAt)}</div></div><div class="harrow">›</div>`;
     div.onclick=()=>openHistory(e.id);
     wrap.appendChild(div);
@@ -602,6 +1446,7 @@ async function openHistory(id){
     if(e.djoko_b64) d.scrub_djoko=e.djoko_b64.map((b,i)=> b || (d.scrub_djoko||[])[i]);
     if(e.djoko_contact_b64) d.djokovic_contact=e.djoko_contact_b64;
     _djokoB64=e.djoko_b64||_djokoB64; _djokoContactB64=e.djoko_contact_b64||_djokoContactB64;
+    viewEpoch++;overviewBusy=false;clearDraft();overview.style.display="none";detailNav.style.display="none";
     session={token:d.token, thumbs:{}, filmstrip:{}, fps:d.fps||30, nFrames:d.n_frames||0, swings:d.swings||[], restored:true};
     _restoring=true; setupSegments(d); setContactSlider(d); paint(d); _restoring=false;  // 恢复≠新分析, 别回存
     $("#restoredNote").style.display="";
@@ -610,6 +1455,7 @@ async function openHistory(id){
   }catch(err){ _restoring=false; }
 }
 renderHistory();
+loadLimits();
 </script>
 </body>
 </html>

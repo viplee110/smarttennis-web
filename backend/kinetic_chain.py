@@ -398,7 +398,8 @@ MIN_LOADING_FRAMES = 6
 
 
 def analyze(data: dict, hand: str = "auto", contact_override: int = None,
-            seg: tuple = None, pre_s: float = 1.0, post_s: float = 0.7) -> dict:
+            seg: tuple = None, pre_s: float = 1.0, post_s: float = 0.7,
+            observation_bounds: tuple = None) -> dict:
     """端到端: landmarks JSON → 挥拍窗口内的信号 + contact + 指标。
 
     contact 默认用前挥"向前速度"峰自动检测; contact_override 不为 None 时
@@ -415,13 +416,19 @@ def analyze(data: dict, hand: str = "auto", contact_override: int = None,
         seg_hi = int(max(seg_lo + 1, min(n, int(seg[1]) + 1)))      # 转为 [lo,hi) 半开
         swing_start = seg_lo
         if contact_override is not None:
-            # 用户指定的击球帧优先: 只钳到 [seg_lo, n-1], 允许超出自动片段尾(自动片段可能切早了),
-            # 并扩窗以纳入该击球帧 + 随挥, 否则用户想设的真实击球帧会被旧 seg_hi 卡住。
-            contact = int(np.clip(contact_override, seg_lo, n - 1))
-            seg_hi = min(n, max(seg_hi, contact + int(round(0.5 * fps)) + 1))
+            # A manually selected segment is a hard observation boundary.
+            contact = int(np.clip(contact_override, seg_lo, seg_hi - 1))
         else:
             contact = _contact_in_range(data["frames"], fps, full["hand"], facing, seg_lo, seg_hi)
         bound_lo, bound_hi = seg_lo, seg_hi
+        # Automatic segmentation identifies forward swing start, not the earliest
+        # viewable preparation frame. The reference builder uses a pre-roll of
+        # 1.4*loading time. Expand only within independently separated search
+        # bounds; an explicitly selected segment always remains hard-clipped.
+        if observation_bounds is not None:
+            a,b=map(int,observation_bounds)
+            if 0<=a<=seg_lo<=contact<=seg_hi-1<=b<n:
+                bound_lo,bound_hi=a,b+1
     else:
         auto_contact, swing_start = detect_swing(data["frames"], fps, full["hand"], facing)
         contact = int(max(0, min(n - 1, contact_override))) if contact_override is not None else auto_contact
@@ -434,7 +441,21 @@ def analyze(data: dict, hand: str = "auto", contact_override: int = None,
     post_s = float(np.clip(0.6 * loading_s, 0.4, 1.5))
     lo = max(bound_lo, contact - int(round(pre_s * fps)))
     hi = min(bound_hi, contact + int(round(post_s * fps)) + 1)
-    signals = _crop_signals(full, lo, hi)
+    # When a segment is selected, derive speeds/smoothing solely from its
+    # permitted observation bounds. No derivative, smoothing or missing-data
+    # estimate may borrow a frame from the previous/next shot.
+    metric_world=world
+    world_offset=0
+    if seg is not None:
+        restricted={**data,"frames":data["frames"][bound_lo:bound_hi]}
+        metric_world,_,_=load_world(restricted)
+        isolated=compute_signals(metric_world,fps,full["hand"])
+        signals=_crop_signals(isolated,lo-bound_lo,hi-bound_lo)
+        signals["t"]=signals["t"]+bound_lo/fps
+        signals["window"]=[int(lo),int(hi)]
+        world_offset=bound_lo
+    else:
+        signals = _crop_signals(full, lo, hi)
     local_contact = contact - lo                        # 窗口内索引
     metrics = compute_metrics(signals, local_contact, loading_s=loading_s)
     metrics["contact_frame"] = int(contact)             # 覆盖为全段帧
@@ -443,8 +464,8 @@ def analyze(data: dict, hand: str = "auto", contact_override: int = None,
     metrics["seq_lead"] = round(metrics.pop("prox_lead_s", 0.0) / loading_s, 3)
     # 击球点 (身体坐标系, 视角无关): 持拍手腕前伸量 / 高度。
     # world 单帧抖动可与球员间带间差同量级, 取击球帧 ±2 帧的中位数压噪
-    cwin = range(max(bound_lo, contact - 2), min(n, contact + 3))
-    cpts = [contact_point(world[i], full["hand"]) for i in cwin]
+    cwin = range(max(bound_lo, contact - 2), min(bound_hi, contact + 3))
+    cpts = [contact_point(metric_world[i-world_offset], full["hand"]) for i in cwin]
     metrics["contact_forward"] = round(float(np.median([q[0] for q in cpts])), 3)
     metrics["contact_height"] = round(float(np.median([q[1] for q in cpts])), 3)
     # 击球前旋转完成度: 髋+肩角速度在[起点→击球]的积分占整个挥拍的比例。
@@ -456,7 +477,7 @@ def analyze(data: dict, hand: str = "auto", contact_override: int = None,
     return {"signals": signals, "contact": int(contact),
             "contact_local": int(local_contact), "world": world,
             "facing": facing, "n_frames": int(world.shape[0]),
-            "swing_start": int(swing_start), "loading_s": float(loading_s),
+            "swing_start": int(swing_start), "observation_bounds":[int(bound_lo),int(bound_hi)-1], "loading_s": float(loading_s),
             "loading_frames": loading_frames,
             "metrics_valid": bool(loading_frames >= MIN_LOADING_FRAMES),
             "metrics": metrics, "valid_ratio": float(valid.mean())}

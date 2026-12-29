@@ -1,0 +1,11 @@
+mediapipe==0.10.35
+opencv-contrib-python==5.1.0.95
+numpy==2.3.5
+scipy==1.17.0
+matplotlib==3.11.2
+fastapi==0.141.1
+starlette==1.6.0
+httpx==0.28.1
+python-multipart==0.0.32
+uvicorn==0.52.1
+Pillow==13.0.0

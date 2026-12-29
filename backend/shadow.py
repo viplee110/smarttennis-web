@@ -172,8 +172,8 @@ def render_power_transfer(signals: dict, contact_t: float, user_loading_s: float
     ax.axvline(0, ls="--", color="gray", lw=1)
     ax.text(0.02, 1.04, "击球" if cjk else "contact", fontsize=8.5, color="gray")
     ax.legend(loc="upper left", fontsize=8, frameon=False, ncol=2)   # 2列: 身体/手臂 × 你/德约
-    note = ("绿色阴影在击球线左侧越多 = 身体转动越早完成(好)；堆在右侧 = 边打边转、转体偏晚"
-            if cjk else "more green area LEFT of contact = rotate earlier (good)")
+    note = ("绿区：估计的击球前转体；黄区：击球后转体。与同相位参考样本对照。"
+            if cjk else "Green: estimated rotation before contact; amber: after contact.")
     if locked:
         note = ("※ 前挥帧数有限, 曲线仅供定性看趋势(慢动作可解锁精确数值)。" if cjk
                 else "limited frames; qualitative trend only")
@@ -278,15 +278,17 @@ def draw_skeleton_on_frame(frame_bgr: np.ndarray, pose_img, max_w: int = 900) ->
     """把 2D 骨架画在真实视频帧上, 返回 base64 JPEG (直观显示击球瞬间)。
     pose_img: 33×(x,y,...) 归一化坐标 [0,1]。"""
     h, w = frame_bgr.shape[:2]
-    p = np.array(pose_img, dtype=float)[:, :2] * [w, h]
-    lw = max(2, w // 350)
-    r = max(3, w // 240)
-    for a, b in CONNECTIONS:
-        pa, pb = p[a].astype(int), p[b].astype(int)
-        cv2.line(frame_bgr, (int(pa[0]), int(pa[1])), (int(pb[0]), int(pb[1])),
-                 (0, 215, 255), lw, cv2.LINE_AA)
-    for x, y in p.astype(int):
-        cv2.circle(frame_bgr, (int(x), int(y)), r, (0, 120, 255), -1, cv2.LINE_AA)
+    if pose_img:
+        raw=np.asarray(pose_img,dtype=float)
+        p=raw[:,:2]*[w,h]
+        visible=np.all(np.isfinite(p),axis=1)&np.all((raw[:,:2]>=0)&(raw[:,:2]<=1),axis=1)
+        if raw.shape[1]>=4: visible &= raw[:,3]>=.6
+        for a,b in CONNECTIONS:
+            if visible[a] and visible[b]:
+                cv2.line(frame_bgr,tuple(p[a].astype(int)),tuple(p[b].astype(int)),
+                         (0,215,255),max(2,w//350),cv2.LINE_AA)
+        for x,y in p[visible].astype(int):
+            cv2.circle(frame_bgr,(x,y),max(3,w//240),(0,120,255),-1,cv2.LINE_AA)
     if w > max_w:
         frame_bgr = cv2.resize(frame_bgr, (max_w, int(h * max_w / w)))
     ok, buf = cv2.imencode(".jpg", frame_bgr, [cv2.IMWRITE_JPEG_QUALITY, 85])
@@ -298,16 +300,6 @@ def draw_skeleton_on_frame(frame_bgr: np.ndarray, pose_img, max_w: int = 900) ->
 SCRUB_PHASES = [round(-0.975 + i * 0.075, 3) for i in range(21)]   # -0.975..+0.525, 0 在索引13
 
 
-def _nearest_img(frames_lm, fi, n):
-    pose_img = frames_lm[fi].get("img")
-    if not pose_img:
-        for d in range(1, 8):
-            for j in (fi - d, fi + d):
-                if 0 <= j < n and frames_lm[j].get("img"):
-                    return frames_lm[j]["img"]
-    return pose_img
-
-
 def scrub_strip_at(video_path: str, frames_lm, frame_indices, width: int = 240,
                    video_offset: int = 0) -> list:
     """按给定帧索引列表生成 [真实帧+骨架] 缩略图序列(base64)。
@@ -316,17 +308,38 @@ def scrub_strip_at(video_path: str, frames_lm, frame_indices, width: int = 240,
     平移到切片起点——app 里整段分析时两者重合, offset 保持默认 0。"""
     n = len(frames_lm)
     cap = cv2.VideoCapture(video_path)
+    # Consecutive phases share a short decoded run. Cache only the last
+    # rendered thumbnail. Seek again after a gap, reverse move or read error.
     out = []
-    for fi in frame_indices:
-        fi = max(0, min(n - 1, int(fi)))
-        cap.set(cv2.CAP_PROP_POS_FRAMES, fi + int(video_offset))
-        ok, fr = cap.read()
-        if not ok:
-            out.append(None)
-            continue
-        pose_img = _nearest_img(frames_lm, fi, n)
-        out.append(draw_skeleton_on_frame(fr, pose_img, max_w=width) if pose_img else None)
-    cap.release()
+    next_idx = None
+    last_idx = None
+    try:
+        for item in frame_indices:
+            fi = max(0, min(n - 1, int(item)))
+            target = fi + int(video_offset)
+            if target == last_idx:
+                out.append(out[-1])
+                continue
+            if next_idx is None or target < next_idx or target - next_idx > 32:
+                if not cap.set(cv2.CAP_PROP_POS_FRAMES, target):
+                    out.append(None)
+                    next_idx = last_idx = None
+                    continue
+                next_idx = target
+            while next_idx < target:
+                if not cap.grab():
+                    next_idx = None
+                    break
+                next_idx += 1
+            ok, fr = cap.read() if next_idx == target else (False, None)
+            if not ok:
+                out.append(None)
+                next_idx = last_idx = None
+                continue
+            next_idx, last_idx = target + 1, target
+            out.append(draw_skeleton_on_frame(fr, frames_lm[fi].get("img"), max_w=width))
+    finally:
+        cap.release()
     return out
 
 
@@ -334,13 +347,13 @@ def scrub_strip(video_path: str, frames_lm, contact: int, loading_s: float,
                 fps: float, width: int = 240, bounds=None,
                 video_offset: int = 0) -> list:
     """沿统一相位轴(SCRUB_PHASES, 线性)生成帧条。德约预生成静态条用它。
-    bounds=(lo,hi) 时把帧钳制在用户所选挥拍片段内, 不越界到片段外(随挥侧尤甚)。
+    bounds=(lo,hi) 以外的相位置空，避免重复边缘帧冒充随挥。
     video_offset 见 scrub_strip_at: 切片数据传 frame_range[0]。"""
     idx = [int(round(contact + tau * loading_s * fps)) for tau in SCRUB_PHASES]
-    if bounds:
-        lo, hi = int(bounds[0]), int(bounds[1])
-        idx = [max(lo, min(hi, i)) for i in idx]
-    return scrub_strip_at(video_path, frames_lm, idx, width, video_offset=video_offset)
+    lo,hi=bounds or (0,len(frames_lm)-1)
+    valid=[i for i in idx if lo<=i<=hi]
+    images=iter(scrub_strip_at(video_path,frames_lm,valid,width,video_offset=video_offset))
+    return [next(images) if lo<=i<=hi else None for i in idx]
 
 
 def grab_frame(video_path: str, frame_idx: int) -> np.ndarray | None:
@@ -363,6 +376,10 @@ def render_shadow_overlay(user_pose_img, ref_pose_img, mirror_user: bool = False
     else:
         user = _normalize_skeleton(user_pose_img, mirror=mirror_user)
         ref = _normalize_skeleton(ref_pose_img)
+    source=np.asarray(user_pose_img,dtype=float)
+    if source.shape[1]>=4:
+        visible=(source[:,3]>=.6)&np.all((source[:,:2]>=0)&(source[:,:2]<=1),axis=1)
+        user[~visible]=np.nan
     fig, axes = plt.subplots(1, 3, figsize=(8.4, 3.4))
     titles = (["你 (击球瞬间)", "德约 (击球瞬间)", "叠加对比"] if cjk
               else ["You (contact)", "Djokovic (contact)", "Overlay"])
