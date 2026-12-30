@@ -175,6 +175,11 @@
   #hoopScan,#reviewFilter{font-size:14px;margin:8px 0}
   #reviewFilter[hidden]{display:none}
   #reviewFilter[aria-pressed="true"]{box-shadow:inset 0 0 0 1px var(--green)}
+  .hoopRow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  #hoopScope{flex:1 1 150px;min-width:0;max-width:100%;border:1px solid #d0e4d5;background:white;color:var(--green);font-size:16px;min-height:44px;padding:5px;border-radius:8px}
+  #hoopScan,#hoopStop{width:auto;font-size:14px;padding:10px 12px;min-height:44px;margin:6px 0}
+  #hoopStop{background:#fff3df;color:#915311}
+  #hoopFrame{color:#135839;font-size:13px;font-weight:600}
   #hoopMsg{margin-top:6px}
   #obsHint{padding:6px 0}
   #allowRepeatWrap{padding:10px;background:#fff4df;margin:8px 0;border-radius:8px}
@@ -257,11 +262,25 @@
       <div id="replayBox" style="display:none">
         <div class="replaystage"><video id="replayVideo" playsinline preload="metadata" controls></video><canvas id="replayCanvas" style="display:none"></canvas></div>
         <div class="replaycontrols"><button type="button" id="rawMode" class="on">原片</button><button type="button" id="trackMode">跟踪</button><b id="currentShot">—</b></div>
+        <div id="hoopFrame"></div>
         <div class="replaytimeline"><div class="replaymarks" id="replayMarks"></div><input type="range" id="replayProgress" min="0" max="1" step="0.001" value="0" aria-label="训练录像进度"></div>
         <div class="replaymarkers" id="replayMarkers"></div>
         <div class="sub" id="replayTime"></div>
-        <button class="btn secondary" type="button" id="hoopScan" hidden>扫描候选片段的拍框</button>
-        <div id="hoopMsg" class="sub" role="status"></div>
+        <div id="hoopTools" hidden>
+          <div class="hoopRow">
+            <select id="hoopScope" aria-label="球拍追踪范围">
+              <option value="current">当前拍</option>
+              <option value="shots">全部自动候选拍</option>
+              <option value="full">全片 · 分段追踪</option>
+              <option value="sparse">原版 · 每三帧扫描</option>
+            </select>
+            <button class="btn secondary" type="button" id="hoopScan" hidden>追踪球拍</button>
+            <button class="btn secondary" type="button" id="hoopStop" hidden>停止</button>
+          </div>
+          <div class="sub">绿圈为拍框中心候选，白色虚圈为短缺口估算。青色虚线朝向推断握持端，缺点处断开。</div>
+          <div id="hoopMsg" class="sub" role="status"></div>
+          <button id="hoopSeek" class="btn secondary" type="button" hidden>定位到可见拍框</button>
+        </div>
       </div>
     </div>
     <div class="card">
@@ -289,7 +308,7 @@
     <button class="btn secondary" id="overviewAgain">重新分析另一段</button>
   </section>
   <div id="result">
-    <div class="detailnav" id="detailNav" style="display:none"><button type="button" id="backOverview">‹ 返回训练总览</button><b id="detailShotLabel"></b></div>
+    <div class="detailnav" id="detailNav" style="display:none"><button type="button" id="backOverview">‹ 返回训练总览</button><b id="detailShotLabel"></b><button type="button" id="racketReplay" hidden>球拍追踪</button></div>
     <div class="card" id="restoredNote" style="display:none;background:#eef7f0;border:1px solid var(--green)">
       <div class="sub" style="margin:0">📁 已恢复上次分析（本地保存，刷新不丢）。<b>逐帧对比可直接拖动</b>；如需重新调整击球帧/片段，请「重新分析另一段」。</div>
     </div>
@@ -505,7 +524,9 @@ function stopReplay(){
   if(typeof replayVideo.pause==="function")replayVideo.pause();
 }
 function releaseReplay(){
-  stopReplay();
+  stopHoops();stopReplay();
+  hoopSeek.onclick=null;
+  $("#racketReplay").hidden=true;
   if(replayUrl){URL.revokeObjectURL(replayUrl);replayUrl=null;}
   if(replayVideo.removeAttribute){replayVideo.removeAttribute("src");if(typeof replayVideo.load==="function")replayVideo.load();}
   $("#replayBox").style.display="none";
@@ -523,44 +544,145 @@ function prepareReplay(d){
   replayUrl=URL.createObjectURL(chosen);replayVideo.src=replayUrl;
   $("#replayBox").style.display="";
   $("#trackMode").disabled=!session.tracking;
-  $("#replayNote").textContent=session.tracking?"黄色骨架、绿色拍框中心候选、橙色网球候选。仅显示检测帧，缺失处断开。侧面和斜前可选扫描自动片段中的拍框，每三帧采样。":"暂无可用全程跟踪数据，仍可观看原片、跳转触球位置；不会合成轨迹。";
-  if(!session.tracking)$("#trackMode").disabled=true;
-  const hoop=$("#hoopScan");
-  hoop.hidden=!(session.tracking&&d.summary?.racket_scan&&session.swings.length&&$("#cameraView").value!=="unknown");
-  hoop.disabled=false;hoop.textContent="扫描候选片段的拍框";$("#hoopMsg").textContent="";
+  const enabled=!!(session.tracking&&d.summary?.racket_scan&&session.token&&cameraView.value!=="unknown");
+  $("#hoopTools").hidden=$("#racketReplay").hidden=!enabled;
+  $("#hoopScan").hidden=!enabled;
+  $("#replayNote").textContent=session.tracking?"黄色为骨架，橙色为网球候选。"+(enabled?"可按需追加球拍轨迹，仅用于二维回放，不改变评分。":""):"暂无跟踪数据，仍可观看原片并跳转触球位置。";
+  session.hoops=new Map();
+  session.hoopTarget=0;
+  updateHoopChoices();
+  hoopScope.value=session.swings.length?"current":"full";
+  resetHoopControls();
   renderReplayMarks();
 }
-function clearHoops(){
-  if(!session?.tracking)return;
-  for(const f of session.tracking.frames)f.racket=null;
-  $("#hoopScan").disabled=false;
-  $("#hoopMsg").textContent="片段已调整。如需核对拍框，请重新扫描。";
+const hoopScope=$("#hoopScope"), hoopBtn=$("#hoopScan"), hoopMsg=$("#hoopMsg"), hoopSeek=$("#hoopSeek");
+let hoopJob=null;
+function updateHoopChoices(){
+  const sw=session.swings;
+  hoopScope.options[0].disabled=!sw.length;
+  hoopScope.options[0].textContent=sw.length?"当前拍 · 第 "+(session.hoopTarget+1)+" 拍":"当前拍";
+  const hasAuto=sw.some(s=>!s.manual);
+  hoopScope.options[1].disabled=hoopScope.options[3].disabled=!hasAuto;
 }
-$("#hoopScan").onclick=async()=>{
-  if(!session?.tracking||$("#hoopScan").disabled||overviewBusy)return;
-  const own=session,btn=$("#hoopScan"),status=$("#hoopMsg"),shots=own.swings.filter(s=>!s.manual);
-  let total=0,failed=0;
-  btn.disabled=true;overviewBusy=true;$("#manualShotBtn").disabled=true;$("#manualShotPanel").style.display="none";
+function resetHoopControls(){
+  hoopBtn.disabled=hoopScope.disabled=false;
+  $("#hoopStop").hidden=hoopSeek.hidden=true;
+  hoopSeek.onclick=null;
+  hoopMsg.textContent=$("#hoopFrame").textContent="";
+  hoopBtn.textContent=hoopScope.value==="sparse"?"扫描拍框":"追踪球拍";
+}
+function stopHoops(){
+  if(!hoopJob)return;
+  const job=hoopJob;
+  hoopJob=null;
+  job.controller.abort();
+  if(session===job.own)finishHoops(job,true);
+}
+function clearHoops(){
+  stopHoops();
+  if(!session?.hoops)return;
+  session.hoops.clear();
+  resetHoopControls();
+  hoopMsg.textContent="片段已调整，请按需要重新追踪。";
+  drawReplay();
+}
+function hoopPlan(scope,own){
+  const plan=[];
+  function add(lo,hi,shot,group){
+    if(!Number.isInteger(lo)||!Number.isInteger(hi)||lo<0||lo>hi||hi>=own.nFrames)return;
+    if(shot>=0&&(hi-lo<360||scope==="sparse"))plan.push({lo,hi,shot,group});
+    else for(let i=lo;i<=hi;i+=120)plan.push({lo:i,hi:Math.min(i+119,hi),shot:-1,group});
+  }
+  if(scope==="full")add(0,own.nFrames-1,-1,-1);
+  else own.swings.forEach((s,i)=>{
+    if(scope==="current"?i===own.hoopTarget:!s.manual)
+      add(s.swing_start,s.end,s.manual?-1:s.i,i);
+  });
+  return plan;
+}
+function finishHoops(job,stopped=false){
+  const {own,failed,label,focus,done,plan}=job;
+  resetHoopControls();
+  let best=null,estimated=0,grips=0;
+  for(const [frame,p] of own.hoops){
+    if(p.grip)grips++;
+    if(p.source==="estimate"){estimated++;continue;}
+    if(best===null||Math.abs(frame-focus)<Math.abs(best-focus))best=frame;
+  }
+  hoopSeek.hidden=best===null;
+  hoopSeek.onclick=()=>{
+    if(session!==own||best===null||hoopJob)return;
+    stopReplay();replayVideo.currentTime=frameTime(best);selectReplayMode(true);
+  };
+  const n=own.hoops.size;
+  hoopMsg.textContent=label+" · "+(stopped?"已停止后续扫描（"+done+"/"+plan.length+" 段） · ":"")+
+    (n?"拍框 "+n+"/"+job.frames+" 帧，含估算 "+estimated+" 帧。握持端推断 "+grips+" 帧。":"没有可显示的拍框。")+
+    (job.expired?"会话已过期，请重新上传。":job.reason|| (failed?"有 "+failed+" 段扫描失败，可重试。":""));
+  drawReplay();
+}
+$("#racketReplay").onclick=()=>{
+  if(!session?.hoops||batchBusy)return;
+  const sw=session.swings[session.selected];
+  if(!sw)return;
+  session.hoopTarget=session.selected;
+  hoopScope.value="current";
+  hoopScope.onchange();
+  showOverview();
+  replayVideo.currentTime=frameTime(sw.contact);
+  selectReplayMode(true);
+  $("#replayBox").scrollIntoView({block:"start"});
+};
+$("#hoopStop").onclick=stopHoops;
+hoopScope.onchange=()=>{hoopBtn.textContent=hoopScope.value==="sparse"?"扫描拍框":"追踪球拍";};
+hoopBtn.onclick=async()=>{
+  if(!session?.tracking||!session.hoops||hoopJob||hoopBtn.disabled||overviewBusy)return;
+  const own=session, scope=hoopScope.value,plan=hoopPlan(scope,own);
+  if(!plan.length){hoopMsg.textContent="请选择可回放的片段。";return;}
+  const requested=new Set();
+  for(const {lo,hi} of plan)for(let i=lo;i<=hi;i++)requested.add(i);
+  const focus=own.swings[own.hoopTarget]?.contact??frameAt(replayVideo.currentTime||0);
+  const label=hoopScope.selectedOptions[0].textContent;
+  const job=hoopJob={own,scope,plan,focus,label,frames:requested.size,controller:new AbortController(),failed:0,done:0};
+  own.hoops.clear();
+  hoopBtn.disabled=hoopScope.disabled=hoopSeek.hidden=true;
+  $("#hoopStop").hidden=false;
+  selectReplayMode(true);
+  const {width,height}=own.tracking;
+  const valid=p=>Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1])&&p[0]>=0&&p[1]>=0&&p[0]<width&&p[1]<height;
   try{
-    selectReplayMode(true);
-    for(const [j,s] of shots.entries()){
-      if(session!==own)return;
-      status.textContent="正在核对拍框 "+(j+1)+" / "+shots.length+"，可继续全程回放。";
-      const fd=new FormData();fd.append("token",own.token);fd.append("shot",s.i);
+    for(const [j,{lo,hi,shot,group}] of plan.entries()){
+      if(session!==own||hoopJob!==job)return;
+      hoopMsg.textContent=label+" · 正在扫描 "+(j+1)+"/"+plan.length+" 段，可继续回放。";
+      const fd=new FormData();fd.append("token",own.token);fd.append("shot",shot);
+      if(scope!=="sparse"){
+        fd.append("mode","track");fd.append("seg_lo",lo);fd.append("seg_hi",hi);
+      }
       try{
-        const resp=await fetch("/api/racket",{method:"POST",body:fd}), d=await resp.json();
-        if(session!==own)return;
-        if(!resp.ok||!Array.isArray(d.points)){failed++;continue;}
+        const resp=await fetch("/api/racket",{method:"POST",body:fd,signal:job.controller.signal}), d=await resp.json();
+        if(session!==own||hoopJob!==job)return;
+        if(resp.status===404){job.expired=true;break;}
+        if(!resp.ok||!Array.isArray(d.points)){job.failed++;continue;}
+        if(d.state==="check_hand"){job.reason="请核对持拍手后重新分析。";break;}
+        if(d.state==="needs_standard_side_view"){job.reason="请核对机位，支持持拍侧和斜前方。";break;}
+        if(d.state==="unknown_clock"){job.reason="缺少有效帧时间，无法连续追踪。";break;}
         for(const p of d.points){
-          let f=own.tracking.byIndex.get(p.frame);
-          if(f&&p.frame>=s.swing_start&&p.frame<=s.end&&Number.isFinite(p.x)&&Number.isFinite(p.y)){f.racket=[p.x,p.y];total++;}
+          if(!p||!Number.isInteger(p.frame)||p.frame<lo||p.frame>hi||!valid([p.x,p.y]))continue;
+          const source=p.source||"sparse";
+          if(!["rim","visual","estimate","sparse"].includes(source))continue;
+          const old=own.hoops.get(p.frame);
+          if(old&&old.source!=="estimate")continue;
+          const grip=p.grip_source==="inferred"&&valid(p.grip)?p.grip:null;
+          own.hoops.set(p.frame,{head:[p.x,p.y],source,grip,group,cross:!!p.body_overlap,cut:!!p.break_before});
         }
+        job.done++;
         drawReplay();
-      }catch(e){failed++;}
+      }catch(e){
+        if(hoopJob!==job)return;
+        job.failed++;
+      }
     }
-    if(session===own)status.textContent=(total?"找到 "+total+" 个拍框候选点，请对照原图确认。":"没有足够清晰的拍框，未补画轨迹。")+(failed?" 有 "+failed+" 段扫描失败，可重新扫描。":"");
   }finally{
-    if(session===own){overviewBusy=false;btn.disabled=!failed;$("#manualShotBtn").disabled=own.nFrames<2;}
+    if(session===own&&hoopJob===job){hoopJob=null;finishHoops(job);}
   }
 };
 function frameTime(i){const t=session?.tracking?.presentation_times;return Array.isArray(t)&&Number.isFinite(t[i])?t[i]:i/session.fps;}
@@ -599,7 +721,11 @@ function renderReplayMarks(){
     const sec=frameTime(s.contact);
     const mark=document.createElement("i");mark.style.left=Math.max(0,Math.min(100,100*sec/duration))+"%";marks.appendChild(mark);
     const b=document.createElement("button");b.type="button";const label=contactDisplay(s);b.textContent=`第${i+1}拍${label.short==="估计"?" · 估计":""}`;b.title=label.label;b.setAttribute?.("aria-label",`第${i+1}拍，${label.label}`);
-    b.onclick=()=>{replayVideo.currentTime=sec;drawReplay();};buttons.appendChild(b);
+    b.onclick=()=>{
+      if(hoopJob?.scope==="current"&&i!==session.hoopTarget)stopHoops();
+      session.hoopTarget=i;updateHoopChoices();
+      replayVideo.currentTime=sec;drawReplay();
+    };buttons.appendChild(b);
   });
 }
 function selectReplayMode(track){
@@ -613,8 +739,16 @@ function drawReplay(mediaTime){
   const idx=frameAt(sec);
   replayProgress.value=sec;
   $("#replayTime").textContent=`${sec.toFixed(2)} s · 第${idx}帧${session.tracking?.presentation_times?"（播放时间）":"（按帧率估算）"}`;
-  const sw=session.swings, active=sw.findIndex(s=>idx>=s.swing_start&&idx<=s.end);
+  const sw=session.swings, matches=s=>s&&idx>=s.swing_start&&idx<=s.end;
+  const active=matches(sw[session.hoopTarget])?session.hoopTarget:sw.findIndex(matches);
   $("#currentShot").textContent=active<0?"非挥拍片段":`第${active+1}/${sw.length}拍`;
+  const rack=session.hoops;
+  const head=rack?.get(idx),tag=$("#hoopFrame");
+  if(!hoopJob&&sw.length&&active!==-1&&session.hoopTarget!==active){
+    session.hoopTarget=active;
+    updateHoopChoices();
+  }
+  tag.textContent=overlayMode&&rack?.size?(head?(head.source==="estimate"?"拍框中心估算":head.source==="rim"||head.source==="sparse"?"拍框候选":"图像跟踪")+(head.cross?" · 与身体重叠":"")+(head.grip?" · 握持端推断":" · 握持端不明"):"本帧无拍框点"):"";
   if(!overlayMode||!session.tracking)return;
   const t=session.tracking, width=t.width||replayVideo.videoWidth,height=t.height||replayVideo.videoHeight;
   if(!width||!height)return;
@@ -627,13 +761,38 @@ function drawReplay(mediaTime){
   const pts=f.points||[];
   (t.connections||[]).forEach(([a,b])=>line(pts[a],pts[b],"#ffdd45",Math.max(2,width/350)));
   pts.forEach(p=>point(p,"#ffdd45"));
-  // Contiguous observed samples only, never connect missing detections.
-  for(const [key,color] of [["racket","#b7ff58"],["ball","#ffbd69"]]){
-    for(let j=Math.max(0,idx-Math.round(fps*.45));j<idx;j++){
-      const a=t.byIndex.get(j)?.[key],b=t.byIndex.get(j+1)?.[key];line(a,b,color,Math.max(2,width/400));
-    }
-    point(f[key],color);
+  const start=Math.max(0,idx-Math.round(fps*.45));
+  for(let j=start;j<idx;j++)line(t.byIndex.get(j)?.ball,t.byIndex.get(j+1)?.ball,"#ffbd69",Math.max(2,width/400));
+  point(f.ball,"#ffbd69");
+  if(!rack?.size)return;
+  // Only link consecutive supported samples in one window. Old sparse results stay discrete.
+  const unit=Math.max(1,width/400),green="#adff47",cyan="#50edff",ghost="#fafbff";
+  ctx.save();
+  ctx.lineCap="round";ctx.shadowColor="#052930";ctx.shadowBlur=unit*1.6;
+  for(let j=start;j<idx;j++){
+    const a=rack.get(j),b=rack.get(j+1);
+    if(!a||(head&&a.group!==head.group))continue;
+    ctx.globalAlpha=.3+.65*(j-start)/Math.max(1,idx-start);
+    if(!b||b.cut||a.group!==b.group){if(a.source!=="estimate")point(a.head,green);continue;}
+    const inferred=a.source==="estimate"||b.source==="estimate";
+    if(Math.hypot(a.head[0]-b.head[0],a.head[1]-b.head[1])>Math.hypot(width,height)*.15)continue;
+    ctx.setLineDash(inferred?[2*unit,3*unit]:[]);
+    line(a.head,b.head,inferred?ghost:green,2.2*unit);
   }
+  ctx.globalAlpha=1;
+  if(head){
+    if(head.grip){
+      ctx.setLineDash([4*unit,3*unit]);
+      line(head.head,head.grip,cyan,2*unit);
+      point(head.grip,cyan);
+    }
+    const estimate=head.source==="estimate";
+    ctx.setLineDash(estimate?[3*unit,3*unit]:[]);
+    ctx.lineWidth=2*unit;ctx.strokeStyle=estimate?ghost:green;
+    ctx.beginPath();ctx.arc(...head.head,6*unit,0,Math.PI*2);ctx.stroke();
+    if(!estimate)point(head.head,green);
+  }
+  ctx.restore();
 }
 function startReplayLoop(){
   const loop=++replayLoop;
@@ -650,7 +809,8 @@ $("#trackMode").onclick=()=>selectReplayMode(true);
 replayProgress.oninput=()=>{replayVideo.currentTime=+replayProgress.value;drawReplay();};
 replayVideo.onloadedmetadata=()=>{replayProgress.disabled=false;renderReplayMarks();drawReplay();};
 replayVideo.onerror=()=>{if(!session||!replayUrl)return;
-  stopReplay();replayProgress.disabled=true;$("#trackMode").disabled=true;
+  stopHoops();stopReplay();replayProgress.disabled=true;$("#trackMode").disabled=true;
+  $("#hoopTools").hidden=$("#racketReplay").hidden=true;
   $("#replayNote").textContent="当前浏览器无法播放此视频格式，仍可查看下方逐拍分析和德约逐帧对比。需要完整回放时，请将原片导出为 H.264 MP4 后上传。";
 };
 replayVideo.ontimeupdate=drawReplay;
@@ -777,6 +937,7 @@ $("#manualShotBtn").onclick=()=>{
 Object.keys(manualFields).forEach(key=>manualFields[key].oninput=()=>updateManual(key));
 $("#manualSubmit").onclick=async()=>{
   if(!session||overviewBusy)return;
+  stopHoops();
   const own=session,x=readManual(),epoch=++viewEpoch;
   if(manualInvalid(x)||(duplicateOf(x)>=0&&!$("#allowRepeat").checked))return;
   overviewBusy=true;$("#manualSubmit").disabled=true;$("#manualShotStatus").textContent="正在分析手动片段…";
@@ -799,6 +960,7 @@ $("#manualSubmit").onclick=async()=>{
 };
 async function openShot(s,i){
   if(!session||overviewBusy)return;
+  stopHoops();
   const own=session, epoch=++viewEpoch;
   const cached=own.shotCache.get(i);
   if(cached){openShotDetail(own,s,i,cached.d,cached.bounds);return;}
@@ -817,6 +979,7 @@ async function openShot(s,i){
 }
 function openShotDetail(own,s,i,d,bounds){
   stopReplay();clearDraft();own.selected=i;
+  if(own.hoops){own.hoopTarget=i;updateHoopChoices();}
   $("#resetBounds").hidden=!s.originalCut;own.thumbs=d.thumbs||{};own.window=d.window||[];
   overview.style.display="none";detailNav.style.display="";
   $("#detailShotLabel").textContent=`第${i+1}/${own.swings.length}拍`;
@@ -1012,7 +1175,7 @@ async function submitDraft(){
     if(own.selected!==null){
       const sw=own.swings[own.selected];
       if(sw){
-        if(!sw.manual&&(sw.swing_start!==x.a||sw.end!==x.b))clearHoops();
+        if(sw.swing_start!==x.a||sw.end!==x.b)clearHoops();
         Object.assign(sw,{swing_start:x.a,end:x.b,contact:d.contact,thumb:d.thumbs?.[d.contact]||sw.thumb});
         own.onlyClues=false;
         for(const key of ["ball_speed_kmh","ball_speed","contact_evidence","view_evidence","score_state","review_priority"])if(key in d)sw[key]=d[key];

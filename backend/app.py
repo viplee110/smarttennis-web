@@ -800,20 +800,46 @@ async def get_shot(token: str = Form(...), shot: int = Form(...)):
     return await recompute(token,-1,-1,-1,shot)
 
 
+# Serialize opt-in detector work on small CPU instances. Scoring never waits on this lock.
+import threading
+_racket_lock = threading.Lock()
+
+
 @app.post("/api/racket")
-async def racket(token: str = Form(...), shot: int = Form(...)):
+async def racket(token: str = Form(...), shot: int = Form(...),
+                 mode: str = Form("sparse"), seg_lo: int = Form(-1), seg_hi: int = Form(-1)):
     sess=SESSIONS.get(token)
     if not sess:raise HTTPException(404,"会话已过期")
-    if not 0<=shot<len(sess["swings"]):raise HTTPException(400,"无此挥拍")
-    cache=sess.setdefault("racket_cache",{})
-    row=dict(sess["swings"][shot])
-    key=(shot,row["swing_start"],row["end"])
-    if key not in cache:
-        from fastapi.concurrency import run_in_threadpool
-        from racket_optional import search
-        cache[key]=await run_in_threadpool(search,sess,row)
-        if len(cache)>MAX_SWINGS*2:cache.pop(next(iter(cache)))
-    return JSONResponse(cache[key])
+    from fastapi.concurrency import run_in_threadpool
+    if mode not in ("track","sparse"):raise HTTPException(400,"未知扫描方式")
+    full=mode=="track" and shot==-1
+    if not full and not 0<=shot<len(sess["swings"]):
+        raise HTTPException(400,"无此挥拍")
+    row={} if full else dict(sess["swings"][shot])
+    if mode=="sparse" or (not full and seg_lo==seg_hi==-1):
+        seg_lo,seg_hi=int(row["swing_start"]),int(row["end"])
+    if not 0<=seg_lo<=seg_hi<len(sess['landmarks']['frames']):
+        raise HTTPException(400,"片段超出视频范围")
+    if mode=="track" and seg_hi-seg_lo>=(120 if full else 360):
+        raise HTTPException(400,"请分段追踪")
+    SESSIONS.move_to_end(token)
+    key=(mode,shot,seg_lo,seg_hi)
+    def compute():
+        with _racket_lock:
+            cache=sess.setdefault("racket_cache",{})
+            if key not in cache:
+                if mode=="track":
+                    from racket_track import track
+                    result=track(sess,seg_lo,seg_hi,full=full)
+                else:
+                    from racket_optional import search
+                    result=search(sess,row)
+                if result.get("state") in ("decode_failed","seek_failed"):
+                    raise HTTPException(422,"无法读取目标帧，请重试")
+                cache[key]=result
+                if len(cache)>MAX_SWINGS*2:cache.pop(next(iter(cache)))
+            return cache[key]
+    return JSONResponse(await run_in_threadpool(compute))
 
 
 @app.post("/api/frame")
