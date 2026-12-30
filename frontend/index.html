@@ -192,6 +192,8 @@
   #motionEstimate p{margin:6px 0 10px;line-height:1.55}
   .motionLine{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 10px;padding:11px 0;border-top:1px solid var(--line);font-size:14px}
   .motionScore{color:#115b3d;font-size:16px;font-variant-numeric:tabular-nums}
+  .motionValue{display:inline-flex;align-items:baseline;gap:6px;white-space:nowrap}
+  .motionEstimateTag{font-size:12px;font-weight:400;color:#57665f}
   .motionHint{grid-column:1/-1;color:#57665f;font-size:13px;line-height:1.55}
   .reviewOptions{padding:12px;border-radius:12px;background:#eef7f0;line-height:1.6;font-size:14px;color:#254d37;margin:10px 0}
   .reviewOptions button{font:inherit;font-weight:600;border:1px solid #9bb7a5;color:#0b5830;background:white;border-radius:8px;min-height:44px;padding:8px 10px;cursor:pointer;margin:4px 6px 0 0}
@@ -227,11 +229,11 @@
     <div class="handlabel">拍摄角度</div>
     <select id="cameraView" style="width:100%;padding:10px;border:1px solid #d4e6dc;border-radius:8px;margin-bottom:8px">
       <option value="" selected disabled>请选择拍摄角度</option>
-      <option value="side_hitting_arm">持拍手侧面 · 五项粗估</option>
-      <option value="front_oblique_45">持拍侧前方约 45° · 试验性粗估</option>
+      <option value="side_hitting_arm">持拍手侧面 · 五项评分</option>
+      <option value="front_oblique_45">持拍侧前方约 45° · 试验性评分</option>
       <option value="unknown">其他 / 不确定 · 仅有限观察</option>
     </select>
-    <div class="sub" id="viewNote" role="status">请按相机相对球场的位置选择。其他机位只尝试肩髋分离估算和曲线观察。</div>
+    <div class="sub" id="viewNote" role="status">请按相机相对球场的位置选择。其他机位只尝试分析肩髋分离和运动曲线。</div>
     <input type="file" id="camInput" accept="video/*" capture="environment">
     <input type="file" id="fileInput" accept="video/*">
     <button class="btn" id="camBtn">📹 现场拍摄</button>
@@ -326,7 +328,7 @@
         <summary style="cursor:pointer;padding:12px 0;font-weight:700">评分依据与适用范围</summary>
         <p>逐帧对比展示德约的正手示范。参考相似度衡量与该样本的接近程度，不能据此判定水平或动作对错。</p>
         <p>本页说明当前版本。参考库为本版内置的德约正手统计，共标记 31 拍。发力顺序和击球前旋转占比各取 19 个有效样本，肩髋分离、手腕前后距离绝对值和相对高度各取 28 个。手腕位置不能代替真实拍球接触点。</p>
-        <p>严格百分制仅持拍侧侧面在触球、可见性和稳定性等条件都满足时显示相应参考分。五项齐全才等权汇总。区间换算和筛选条件由本产品设定，未采用训练手册的技术等级评分。下方训练观察分别列出 USTA 和 LTA 练习来源，供有证据的片段复盘。前 45° 仅试验性粗估，其他机位仅尝试肩髋分离与运动趋势。</p>
+        <p>严格百分制仅持拍侧侧面在触球、可见性和稳定性等条件都满足时显示相应参考分。五项齐全才等权汇总。区间换算和筛选条件由本产品设定，未采用训练手册的技术等级评分。下方训练观察分别列出 USTA 和 LTA 练习来源，供有证据的片段复盘。前 45° 评分仍处于试验阶段，其他机位仅尝试肩髋分离与运动趋势。</p>
       </details>
     </div>
     <div id="draftBanner" role="status" style="display:none"></div>
@@ -465,9 +467,9 @@ async function loadLimits(){
 const cameraView=$("#cameraView");
 cameraView.onchange=()=>{
   $("#viewNote").textContent=({
-    side_hitting_arm:"从持拍手一侧横拍，全身入画。可逐拍估算五项，严格分另列。",
-    front_oblique_45:"从持拍手一侧往球网方向移动约 45°。斜视误差较大，粗估尚未跨机位验证。",
-    unknown:"可跟踪、回放，肩髋清晰时只估算 X-factor。无法给五项总分。"
+    side_hitting_arm:"从持拍手一侧横拍，全身入画。可逐拍查看五项评分，严格分另列。",
+    front_oblique_45:"从持拍手一侧往球网方向移动约 45°。斜视误差较大，评分尚未跨机位验证。",
+    unknown:"可跟踪、回放，肩髋清晰时只评 X-factor。无法给五项总分。"
   })[cameraView.value]||"请选择拍摄角度。";
   err.style.display="none";
 };
@@ -851,8 +853,8 @@ function coarseSummary(d){
 }
 function gradeText(m){
   if(!m)return "点开查看评分";
-  if(m.count===5&&Number.isInteger(m.total_25))return "粗估总分 "+m.total_25+" / 25";
-  return m.count?"已估 "+m.count+" / 5 项":"暂缺评分 · 查看原因";
+  if(m.count===5&&Number.isInteger(m.total_25))return "本拍得分 "+m.total_25+" / 25";
+  return m.count?"已评分 "+m.count+" / 5 项":"暂缺评分 · 查看原因";
 }
 function showOverview(){
   if(!session||session.restored)return;
@@ -899,7 +901,7 @@ function showOverview(){
   }
   const t=session.initial.training_summary||session.initial.summary||{};
   $("#overviewConsistency").textContent=typeof t.consistency_label==="string"&&t.consistency_label?t.consistency_label:(t.score_state?"暂未提供":"待分析");
-  overviewStatus.textContent=sw.length?"点击一拍查看五项和动力曲线。总分为德约相似度粗估。":"暂未自动检测到挥拍。请从原片定位触球时间，再手动选择一拍。";
+  overviewStatus.textContent=sw.length?"点击一拍查看五项评分和动力曲线。总分反映动作与德约样本的相似程度。":"暂未自动检测到挥拍。请从原片定位触球时间，再手动选择一拍。";
   overviewShots.innerHTML="";
   sw.forEach((s,i)=>{
     const f=document.createElement("button");f.className="overviewshot";f.type="button";
@@ -1272,7 +1274,7 @@ function evidenceRows(d,box,p){
         no_direct_color_pair:"转向前后没有成对的直接彩色球点。",
         no_visible_same_frame_pair:"转向附近未能在同一帧核实球与手腕的距离。"};
       const msg=e.state==="user_selected"?"手选帧缺少一致的图像证据。":["local_turn_preview","ball_turn_preview"].includes(e.pose_preview)?
-        (e.local_turn?.coarse?"来球和出球轨迹支持粗估，尚未核实拍面。":"球路转向只用于估计时间。"):why[e.support_veto]||"触球位置缺少一致的图像证据。";
+        (e.local_turn?.coarse?"来球和出球轨迹提供了触球线索，尚未核实拍面。":"球路转向只用于估计时间。"):why[e.support_veto]||"触球位置缺少一致的图像证据。";
       addEvidenceRow(box,"评分条件",msg+"可继续逐帧对比，暂不提供严格百分制评分。");
     }
     for(const m of p.gate.metrics){
@@ -1282,7 +1284,7 @@ function evidenceRows(d,box,p){
       const status=m.state==="stable"?"稳定参考":hasRange(r)?"观察值波动，严格分暂缺":"暂无可靠测量";
       let desc=(m.reason||[]).includes("below_one_frame_resolution")?"发力时差不足一帧，严格分暂缺":status;
       desc+=(hasRange(r)?`；测量敏感性范围 ${r[0]}–${r[1]}${unit}`:"");
-      if(m.state==="stable"&&Number.isFinite(m.score_reference_median))desc+=`；参考相似度约 ${m.score_reference_median}/100`+(hasRange(sr)?`（敏感性范围 ${sr[0]}–${sr[1]}）`:"");
+      if(m.state==="stable"&&Number.isFinite(m.score_reference_median))desc+=`；参考相似度 ${m.score_reference_median}/100`+(hasRange(sr)?`（敏感性范围 ${sr[0]}–${sr[1]}）`:"");
       if(m.reason?.includes("incomplete_window"))desc+="；准备或随挥不足，请保留完整动作。";
       if(m.reason?.includes("local_visibility_gap")||m.reason?.includes("visibility_insufficient"))desc+="；请确保"+(["rot_pre_frac","xfactor_magnitude"].includes(m.key)?"双肩和双髋":"肩髋及持拍侧肘腕")+"连续入镜。";
       if(m.reason?.includes("local_visibility_gap")&&["contact_forward","contact_height"].includes(m.key))desc+=" 所选触球帧的肩髋或持拍手腕不可见。";
@@ -1291,7 +1293,7 @@ function evidenceRows(d,box,p){
       if(m.reason?.includes("view_not_validated"))desc+=" 当前机位只显示可见的二维观察。";
       else if(m.reason?.includes("contact_evidence_unconfirmed"))desc+=" 缺少独立的触球证据。";
       if(m.advice_note)desc+="；"+m.advice_note;
-      if(["contact_forward","contact_height"].includes(m.key))desc+="；取估计手腕位置，与真实拍头触球点无直接测量关系。";
+      if(["contact_forward","contact_height"].includes(m.key))desc+="；取手腕相对髋部的位置，不能代表拍头触球点。";
       addEvidenceRow(box,modernMetricLabel(m.key,m.label||m.key||"参考指标"),desc);
     }
   }
@@ -1302,8 +1304,8 @@ function frameHint(item){
   if(why.includes("motion"))return "前挥动作证据不足，可能需要更完整的挥拍片段。";
   if(why.includes("trunk"))return "肩或髋在关键时段不可见。";
   if(why.includes("arm")||why.includes("wrist"))return "持拍手臂或躯干在关键时段不可见。";
-  if(why.includes("geometry"))return "骨架深度或比例不稳定，暂不能估算。";
-  if(why.includes("spread"))return "相邻画面估计变化过大，暂不显示这一项。";
+  if(why.includes("geometry"))return "骨架深度或比例不稳定，该项暂缺。";
+  if(why.includes("spread"))return "相邻画面的结果变化过大，暂不显示这一项。";
   if(why.includes("confirm"))return "看清触球后可在下方确认画面，无法看清请保留暂缺。";
   return item.hint;
 }
@@ -1350,7 +1352,7 @@ function renderReview(d, box) {
     }
     panel.id="contactPrompt";
     const msg=document.createElement("p");
-    msg.textContent="第 "+hint.interval.join("–")+" 帧附近球路转向。如果看清了触球瞬间，确认后可能补充粗估项。看不清可跳过。";
+    msg.textContent="第 "+hint.interval.join("–")+" 帧附近球路转向。如果看清了触球瞬间，确认后可能补充缺项。看不清可跳过。";
     panel.appendChild(msg);
     button("reviewNow","查看原帧",jump);
     button("reviewLater","稍后再看",()=>{if(!batchBusy){map.set(i,"later");draw();}});
@@ -1360,6 +1362,14 @@ function renderReview(d, box) {
 }
 
 
+// Presentation only. Extra visible frames and sensitivity warnings alone
+// do not imply interpolation. A strict score of zero is still valid.
+function motionNeedsEstimate(item,strict=false){
+  if(strict||!Number.isInteger(item?.score)||item.score<1||item.score>5)return false;
+  if(item.audit?.fill_ids?.length)return true;
+  const indirect=["camera_estimate","short_phase","sparse","partial","close_peaks","axis_check","fast_height"];
+  return Array.isArray(item.modes)&&item.modes.some(mode=>indirect.includes(mode));
+}
 function renderMotion(d,p){
   const box=$("#motionEstimate"), m=d.motion_estimate;
   box.replaceChildren();
@@ -1371,13 +1381,13 @@ function renderMotion(d,p){
   function add(tag,txt,where=box,cls=""){
     const e=document.createElement(tag);e.textContent=txt;e.className=cls;where.appendChild(e);return e;
   }
-  add("h3","本拍评分 · 德约相似度");
+  add("h3","正手动作 · 德约相似度");
   const total=add("div",gradeText(grade));total.id="motionTotal";
   if(grade.count===5 && Array.isArray(m.total_span)&&m.total_span[0]!==m.total_span[1])
     add("p","各项选帧范围相加约 "+m.total_span.join("–")+" 分。",box,"sub");
   if(grade.count<5)add("p","只列有依据的单项。缺项不计零，五项齐全再合计。",box,"sub");
   const view=m.view||d.view_evidence?.view;
-  if(view==="front_oblique_45")add("p","前 45° 为试验性估算，角度会影响模型深度。",box,"sub");
+  if(view==="front_oblique_45")add("p","前 45° 评分仍处于试验阶段，拍摄角度会影响模型深度。",box,"sub");
   if(view==="unknown")add("p","机位未指定。请核对相机位置，重新分析时选择持拍侧面或前 45°。",box,"sub");
   renderReview(d,box);
   if(!d.contact_review?.prompt&&!session?.restored&&session?.hasSeg&&
@@ -1386,22 +1396,24 @@ function renderMotion(d,p){
     go.type="button";go.id="seeContact";
     go.onclick=()=>contactAdj.scrollIntoView({block:"center"});
   }
-  const how=m.source==="manual"?"按你确认的第 "+d.contact+" 帧估算":m.source==="flight"&&Array.isArray(m.flight_interval)?"用第 "+m.flight_interval.join("–")+" 帧间的球路转向粗估":m.source==="image"?"按图像候选第 "+d.contact+" 帧估算":"按前挥范围暂估";
+  const how=m.source==="manual"?"你确认了第 "+d.contact+" 帧":m.source==="flight"&&Array.isArray(m.flight_interval)?"对齐第 "+m.flight_interval.join("–")+" 帧间的球路转向":m.source==="image"?"对齐图像候选第 "+d.contact+" 帧":"按前挥范围对齐";
   add("p",how+(m.independent?"。":"。球轨尚未独立证实触球。"),box,"sub");
   add("p","每项 1–5 档，五项相加满分 25。只表示动作与样本的相似程度。",box,"sub");
   for(const item of m.items){
     const row=add("div","",box,"motionLine");
     const title=item.key==="xfactor_magnitude"?"X-factor · 肩髋分离":
-      item.key==="seq_lead"&&item.modes?.includes("close_peaks")?"躯干与手臂 · 峰值重叠趋势":item.label;
+      item.key==="seq_lead"?(item.modes?.includes("close_peaks")?"动力链 · 峰值重叠趋势":"动力链 · 躯干与手臂顺序"):item.label;
     add("span",title,row);
     const ok=Number.isInteger(item.score)&&item.score>=1&&item.score<=5;
-    add("b",ok?item.score+" / 5":"暂缺",row,"motionScore");
+    const strict=p.gate?.metrics.some(g=>g.key===item.key&&g.state==="stable"&&Number.isFinite(g.score_reference_median));
+    const value=add("span","",row,"motionValue");
+    if(motionNeedsEstimate(item,strict))add("small","估算",value,"motionEstimateTag");
+    add("b",ok?item.score+" / 5":"暂缺",value,"motionScore");
     if(!ok){
       add("span",frameHint(item),row,"motionHint");
     }else{
       const a=item.audit, notes=[];
       if(a){
-        notes.push(item.basis==="estimated"?"估算":"原帧观测");
         notes.push("可见 "+a.raw_count+"/"+a.span_frames+" 帧");
         notes.push(item.confidence==="medium"?"中等把握":"把握较低");
       }
@@ -1409,11 +1421,11 @@ function renderMotion(d,p){
         notes.push("约 "+item.range.map(x=>Math.round(x)).join("–")+"°");
       if(Array.isArray(item.span)&&item.span[0]!==item.span[1])notes.push("约 "+item.span[0]+"–"+item.span[1]+" 档");
       add("span",notes.join(" · "),row,"motionHint");
-      const why={camera_estimate:"拍摄角度会影响估计",short_phase:"前挥较短，按连续可见的动作窗口估算",sensitive:"选帧较敏感，已列出变化范围",sparse:"局部有缺失，采用可见帧的中位数",extended:"已补看相邻原帧",partial:"片头或片尾略短，只按已拍到的部分估算",
+      const why={camera_estimate:"拍摄角度会影响结果",short_phase:"前挥较短，仅采用连续可见的动作窗口",sensitive:"选帧较敏感，已列出变化范围",sparse:"局部有缺失，采用可见帧的中位数",extended:"已补看相邻原帧",partial:"片头或片尾略短，只采用已拍到的部分",
         close_peaks:"两组峰值接近，无法分清谁先发力",axis_check:"按画面核对模型投影，深度仍有误差",
         fast_height:"手腕正快速升降，相差一帧可能改变档位"};
       const reasons=(item.modes||[]).map(x=>why[x]).filter(Boolean);
-      if(a?.fill_ids?.length)reasons.unshift("短时遮挡，已用相邻可见点估算");
+      if(a?.fill_ids?.length)reasons.unshift("短时遮挡，已用相邻可见点插值");
       if(reasons.length)add("span",reasons.join("。")+"。",row,"motionHint");
     }
   }
@@ -1432,11 +1444,11 @@ function renderMotion(d,p){
       setTimeout(()=>URL.revokeObjectURL(url),30000);
     };
     add("p","仅在本机保存选帧、动作特征和评分依据。请自行决定是否与教练分享。",more);
-    add("p","可见帧数只统计所需关节均清楚的原帧。把握程度为规则分级，未经概率校准。当前粗估检查第 "+m.bounds.join("–")+" 帧。",more);
+    add("p","可见帧数只统计所需关节均清楚的原帧。把握程度为规则分级，未经概率校准。本次检查第 "+m.bounds.join("–")+" 帧。",more);
   }
   add("p","每项看与内置德约样本中间一半的距离，用该项第 10 至 90 百分位间距作单位。5 除以（1 加距离），取整到 1–5 分。转体占比两侧都比较。此处和下方严格百分制单独计算，不能直接换算。",more);
   add("p","躯干和手臂比较运动峰值的先后，肩髋分离取准备阶段到所选帧的最大幅度，手腕两项看相对髋部的位置，转体看该帧前的占比。手腕不能代表拍面触球点。训练建议另列。",more);
-  add("p","检查第 "+m.contact+" 帧周围的估计变化。变化过大、关键关节被挡或片段不足会逐项提示。"+(m.isolated_fills?.length?"仅用短缺前后的可见关节做保形插值，插值不支持严格分。":""),more);
+  add("p","检查第 "+m.contact+" 帧周围的结果变化。变化过大、关键关节被挡或片段不足会逐项提示。"+(m.isolated_fills?.length?"仅用短缺前后的可见关节做保形插值，插值不支持严格分。":""),more);
 }
 function paint(d){
   const p=scorePolicy(d), score=shownReferenceScore(d);
@@ -1450,7 +1462,7 @@ function paint(d){
   $("#scoreLabel").textContent=p.modern?(p.standard?"德约参考相似度 · 严格百分制":"当前机位 · 无严格分"):"";
   const ready=p.gate?.metrics?.filter(m=>m.state==="stable"&&Number.isFinite(m.score_reference_median)).length;
   const countLabel=Number.isInteger(ready)?"严格比较 "+ready+" / "+p.gate.metrics.length+" 项。":"";
-  $("#summary").textContent=p.modern?(p.standard?countLabel+"单机位估计有误差，稳定仅表示选帧附近变化较小，不代表技术水平。"+(score===null?" 严格综合分暂不提供。":Array.isArray(p.gate?.overall_reference_range)?` 综合参考范围 ${p.gate.overall_reference_range[0]}–${p.gate.overall_reference_range[1]}。`:""):"当前机位尚未验证，不提供技术综合分或确定的纠错结论。可查看逐帧画面和有支持的二维观察项目。"):d.report.summary;
+  $("#summary").textContent=p.modern?(p.standard?countLabel+"单机位测量有误差，稳定仅表示选帧附近变化较小，不代表技术水平。"+(score===null?" 严格综合分暂不提供。":Array.isArray(p.gate?.overall_reference_range)?` 综合参考范围 ${p.gate.overall_reference_range[0]}–${p.gate.overall_reference_range[1]}。`:""):"当前机位尚未验证，不提供技术综合分或确定的纠错结论。可查看逐帧画面和有支持的二维观察项目。"):d.report.summary;
   if(p.gate?.hand_conflict)$("#summary").textContent="持拍手判断不一致，请重新分析并指定左右手，严格分暂缺。";
   const evidence=d.view_evidence?.metrics||[];
   const observable=name=>evidence.some(m=>m.metric===name&&m.state==="available_2d");
@@ -1528,7 +1540,7 @@ function paint(d){
 
   const legacyRot=(d.report.items||[]).find(x=>x.key==="rot_pre_frac"), gateRot=p.gate?.metrics.find(x=>x.key==="rot_pre_frac");
   const rotIt=p.modern?(legacyRot?{...legacyRot,locked:gateRot?.state!=="stable",value:gateRot?.value_median}:null):legacyRot, sc=$("#seqCard");
-  $("#seqIntro").textContent=p.modern?"显示估计的击球前转体比例，和德约参考样本作对照；当前画面不足时保留功能但不输出个人判定。":"身体(髋+肩)的转动有多少发生在击球之前，和参考样本比较。";
+  $("#seqIntro").textContent=p.modern?"显示击球前转体比例，和德约参考样本作对照；当前画面不足时保留功能但不输出个人判定。":"身体(髋+肩)的转动有多少发生在击球之前，和参考样本比较。";
   const rotBar=$("#rotBar"); rotBar.innerHTML="";
   const mkbar=(name,frac,dim)=>{const pre=Math.round(frac*100), post=100-pre;
     return `<div style="display:flex;align-items:center;gap:10px;margin-top:8px;opacity:${dim?0.9:1}">
@@ -1556,7 +1568,7 @@ function paint(d){
 
   const box=$("#metrics");box.innerHTML="";
   $("#metricsTitle").textContent=p.modern?"可用观察与参考指标":"逐项诊断";
-  $("#metricsIntro").textContent=p.modern?"只展示当前机位与数据支持的项目。手腕距离和高度均是姿态模型估计，不代表实际球拍触球点。":"绿带 = 德约正手的正常区间";
+  $("#metricsIntro").textContent=p.modern?"只展示当前机位与数据支持的项目。手腕距离和高度来自姿态模型，不能代表实际球拍触球点。":"绿带 = 德约正手的正常区间";
   if(p.modern)evidenceRows(d,box,p);
   const displayedItems=d.report.items||[];
   displayedItems.forEach(it=>{
