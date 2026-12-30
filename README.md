@@ -1,8 +1,8 @@
 # 🎾 SmartTennis MVP
 
-> **R13.2 正手教练试用版**　修复每拍粗评分与动力链展示；[R13.md](R13.md) 保留为上一阶段的测试说明，前斜仅作二维观察。
+> **R13.4 正手教练试用版**　增加可选二维球拍轨迹、跨拍定位修正和需本人同意的动作档案。保留 R13.2 的评分与对比。档案默认关闭，部署和隐私说明见 [R13.4.md](R13.4.md)。源码更新不代表线上服务器已更新。
 >
-> 版本档案：[1.0 Classic 正式 Release](https://github.com/viplee110/smarttennis-web/releases/tag/v1.0-classic) 保存原版源码；[R13.2 已验收的运行代码](https://github.com/viplee110/smarttennis-web/commit/b65daea6806a536262a60758d4f652b411122fad) 是本次修复的代码快照。
+> [1.0 Classic](https://github.com/viplee110/smarttennis-web/releases/tag/v1.0-classic) 保存原版源码。[R13.2](https://github.com/viplee110/smarttennis-web/commit/b65daea6806a536262a60758d4f652b411122fad) 是本次评分回归基线。
 
 上传一段包含一拍或多拍的网球**正手**视频 → 2D 骨骼提取 → 动力链分析 → 对照德约科维奇的诊断报告 + 影子骨架叠加对比。
 
