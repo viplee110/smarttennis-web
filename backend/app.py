@@ -17,6 +17,10 @@ from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from fastapi.responses import JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 
+import sys
+from fastapi import Header
+from motion_api import Library
+
 import pose
 import kinetic_chain as kc
 import diagnose
@@ -374,15 +378,17 @@ def _video_duration(video_path: str):
     return (nf / fps) if fps > 0 and nf > 0 else None
 
 
+_archive = Library(sys.modules[__name__])
+
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "reference_strokes": REFERENCE.get("n_strokes"), "max_duration_s": MAX_DURATION_S, "max_upload_mb": MAX_UPLOAD//1024//1024, "max_frames": pose.MAX_FRAMES, "max_swings": MAX_SWINGS}
+    return {"motion_library":_archive.active, "status": "ok", "reference_strokes": REFERENCE.get("n_strokes"), "max_duration_s": MAX_DURATION_S, "max_upload_mb": MAX_UPLOAD//1024//1024, "max_frames": pose.MAX_FRAMES, "max_swings": MAX_SWINGS}
 
 
 @app.post("/api/analyze")
 async def analyze(video: UploadFile = File(...), hand: str = Form("auto"),
                   view: str = Form("unknown"), normal_speed: bool = Form(False),
-                  summary_only: bool = Form(False)):
+                  summary_only: bool = Form(False), x_motion_proof: str = Header("")):
     data = await video.read(MAX_UPLOAD + 1)
     if not data:
         raise HTTPException(400, "空文件")
@@ -392,8 +398,10 @@ async def analyze(video: UploadFile = File(...), hand: str = Form("auto"),
 
     token = uuid.uuid4().hex
     suffix = os.path.splitext(video.filename or "")[1] or ".mp4"
+    if len(suffix)>12 or not suffix[1:].isalnum():
+        suffix=".mp4"
     path = os.path.join(tempfile.gettempdir(), f"st_{token}{suffix}")
-    with open(path, "wb") as fh:
+    with os.fdopen(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "wb") as fh:
         fh.write(data)
 
     # 时长上限预检 (避免在超长视频上空跑 MediaPipe)
@@ -556,7 +564,9 @@ async def analyze(video: UploadFile = File(...), hand: str = Form("auto"),
     if summary_only:
         tracking=shot_evidence.replay(sess)
         timings["thumbs_replay_s"]=time.monotonic()-t
-        return JSONResponse({"ok":True,"token":token,"hand":real_hand,"hand_conflict":sess.get("hand_conflict",False),"n_frames":n,"fps":fps,"swings":summaries,"summary":summary,"tracking":tracking,"clock_state":sess["landmarks"].get("presentation_clock",{}).get("state"),"timings":timings})
+        response = JSONResponse({"ok":True,"token":token,"hand":real_hand,"hand_conflict":sess.get("hand_conflict",False),"n_frames":n,"fps":fps,"swings":summaries,"summary":summary,"tracking":tracking,"clock_state":sess["landmarks"].get("presentation_clock",{}).get("state"),"timings":timings})
+        _archive.arm(sess,x_motion_proof)
+        return response
     default_seg = None
     if swings:
         best = max(swings, key=lambda s: s["vf"])
@@ -585,7 +595,11 @@ async def analyze(video: UploadFile = File(...), hand: str = Form("auto"),
     _guard_report(result)
     _add_training(sess,result,bool(obs_bounds))
     selective_review.attach(sess,result,REFERENCE,default_seg if obs_bounds else None)
-    return JSONResponse(result)
+    response=JSONResponse(result)
+    _archive.arm(sess,x_motion_proof)
+    if default_seg:
+        _archive.remember(sess,result,swings.index(best),default_seg)
+    return response
 
 
 def _motion_summary(m):
@@ -714,12 +728,17 @@ def _score_evidence(sess,seg,contact,e,observation_bounds=None):
 
 @app.post("/api/recompute")
 async def recompute(token: str = Form(...), contact: int = Form(-1),
-                    seg_lo: int = Form(-1), seg_hi: int = Form(-1), shot: int = Form(-1)):
+                    seg_lo: int = Form(-1), seg_hi: int = Form(-1), shot: int = Form(-1),
+                    x_motion_proof: str = Header(""), manual_slot: int = Form(-1)):
     """滑杆校正击球帧 / 选定挥拍片段后, 用缓存 landmarks 快速重算 (不重跑 MediaPipe)。
     contact<0 表示该片段内自动找击球; seg_lo/seg_hi 给定时只在该片段内分析。"""
     sess = SESSIONS.get(token)
     if not sess:
         raise HTTPException(404, "会话已过期, 请重新上传分析")
+    binding=_archive.check(sess,x_motion_proof)
+    if binding and shot<0 and isinstance(manual_slot,int) and manual_slot!=-1:
+        if not len(sess["swings"])<=manual_slot<MAX_SWINGS*2:
+            raise HTTPException(400,"补拍编号无效")
     SESSIONS.move_to_end(token)
     landmarks = sess["landmarks"]
     fps = float(landmarks.get("fps", 30.0))
@@ -792,12 +811,14 @@ async def recompute(token: str = Form(...), contact: int = Form(-1),
         sess["summaries"][shot]["motion_summary"]=_motion_summary(result["motion_estimate"])
     selective_review.attach(sess,result,REFERENCE,seg if keep_auto and obs_bounds else None)
     result.update(swings=sess.get("summaries",[]),summary=sess.get("summary",{}))
-    return JSONResponse(result)
+    response=JSONResponse(result)
+    _archive.remember(sess,result,shot,seg,manual_slot)
+    return response
 
 
 @app.post("/api/shot")
-async def get_shot(token: str = Form(...), shot: int = Form(...)):
-    return await recompute(token,-1,-1,-1,shot)
+async def get_shot(token: str = Form(...), shot: int = Form(...), x_motion_proof: str = Header("")):
+    return await recompute(token,-1,-1,-1,shot,x_motion_proof,-1)
 
 
 # Serialize opt-in detector work on small CPU instances. Scoring never waits on this lock.
@@ -807,7 +828,8 @@ _racket_lock = threading.Lock()
 
 @app.post("/api/racket")
 async def racket(token: str = Form(...), shot: int = Form(...),
-                 mode: str = Form("sparse"), seg_lo: int = Form(-1), seg_hi: int = Form(-1)):
+                 mode: str = Form("sparse"), seg_lo: int = Form(-1), seg_hi: int = Form(-1),
+                 x_motion_proof: str = Header("")):
     sess=SESSIONS.get(token)
     if not sess:raise HTTPException(404,"会话已过期")
     from fastapi.concurrency import run_in_threadpool
@@ -839,15 +861,24 @@ async def racket(token: str = Form(...), shot: int = Form(...),
                 cache[key]=result
                 if len(cache)>MAX_SWINGS*2:cache.pop(next(iter(cache)))
             return cache[key]
-    return JSONResponse(await run_in_threadpool(compute))
+    binding=_archive.check(sess,x_motion_proof)
+    if binding is not None:binding["inflight"]+=1
+    try:
+        result=await run_in_threadpool(compute)
+        response=JSONResponse(result)
+        _archive.track(binding,result,mode,shot,seg_lo,seg_hi)
+        return response
+    finally:
+        if binding is not None:binding["inflight"]-=1
 
 
 @app.post("/api/frame")
-async def frame(token: str = Form(...), idx: int = Form(...)):
+async def frame(token: str = Form(...), idx: int = Form(...), x_motion_proof: str = Header("")):
     """按需取单帧缩略图(base64), 供片段起止滑杆拖动时逐帧精确预览(不必预载全视频缩略图)。"""
     sess = SESSIONS.get(token)
     if not sess:
         raise HTTPException(404, "会话已过期, 请重新上传分析")
+    _archive.check(sess,x_motion_proof)
     SESSIONS.move_to_end(token)
     n = len(sess["landmarks"]["frames"])
     i = max(0, min(n - 1, int(idx)))

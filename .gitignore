@@ -27,3 +27,11 @@ Thumbs.db
 # 本机临时日志/构建输出
 _mine*
 *.log
+
+# Keep private motion volumes, credentials and backups outside build/repository.
+**/motion_data/
+**/motion_backups/
+**/*.sqlite*
+**/*.db*
+**/*.motion-auth
+**/*.motion-key

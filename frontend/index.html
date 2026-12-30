@@ -201,6 +201,30 @@
   #reviewStatus{background:transparent;padding:0;font-size:13px}
   #reviewStatus button{border:0;background:transparent;text-decoration:underline}
   .reviewZoom #contactPreviewImg{max-width:640px}
+  #motionRoot{margin:0 0 14px}
+  #motionOpen{margin:0;min-height:44px;padding:10px;background:#e4f1e9;font-size:15px}
+  #motionPanel{margin:8px 0 0;padding:15px;font-size:14px;overflow-wrap:anywhere}
+  #motionPanel :is(input,select,button){font-family:inherit}
+  #motionPanel :is(button,select,input[type=password]){border:1px solid #d2e3da;background:#fff;color:var(--green);border-radius:10px;min-height:44px;padding:8px;font-size:15px}
+  #motionPanel button{cursor:pointer;font-weight:600}
+  #motionPanel button:disabled{opacity:.52;cursor:default}
+  #motionPanel input[type=password]{width:100%;font-size:16px;margin:6px 0}
+  #motionPanel input[type=checkbox]{width:19px;height:19px;margin:1px 9px 0 0;flex:none;accent-color:var(--green)}
+  #motionPanel label{display:flex;align-items:flex-start;min-height:39px;padding:6px 0}
+  #motionPanel label[for=motionCode]{padding:0;min-height:0;font-weight:700}
+  #motionPanel .maText{font-size:13px;color:#516659;line-height:1.6;margin:6px 0}
+  #motionPanel .maRow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:7px}
+  #motionPanel .maRow>*{flex:1 1 auto;min-width:0}
+  #motionPanel .maSection{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+  #motionPanel .maDanger{color:#ae352a}
+  #motionPanel .maStrong{background:var(--green);color:#fff;border-color:var(--green);width:100%}
+  #motionStatus{color:var(--green);margin-top:8px}
+  #motionStatus[data-error=true]{color:#a63921}
+  #motionCanvas{display:block;background:#10271e;width:100%;border-radius:12px;max-height:50vh;object-fit:contain}
+  #motionSlider{margin:0;min-height:38px;width:100%;accent-color:var(--green)}
+  #motionPanel .maScore{display:flex;justify-content:space-between;gap:6px;padding:7px 0;border-bottom:1px solid var(--line)}
+  #motionPanel .maScore b{flex-shrink:0;color:var(--green)}
+  #motionPanel small{font-size:12px;font-weight:400;color:#53695a}
 </style>
 </head>
 <body>
@@ -210,6 +234,36 @@
 </header>
 
 <div class="wrap">
+  <section id="motionRoot" aria-label="私人动作档案" hidden>
+    <button class="btn secondary" type="button" id="motionOpen" aria-expanded="false" aria-controls="motionPanel">我的动作档案</button>
+    <div class="card" id="motionPanel" hidden>
+      <label for="motionCode">个人档案码</label>
+      <input id="motionCode" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="输入获发的个人档案码" maxlength="43">
+      <p class="maText">持码人可查看和删除档案。请勿共享档案码，用完请关闭。</p>
+      <div class="maRow">
+        <button id="motionRefresh" type="button">读取我的档案</button>
+        <button id="motionLock" type="button">关闭并清空档案码</button>
+      </div>
+      <p id="motionReadOnly" class="maText" hidden></p>
+      <div id="motionWrite" class="maSection" hidden>
+        <b>保存本次训练</b>
+        <p class="maText">云端档案保存整段骨架、球与已追踪的球拍、逐拍分数和曲线，不保存视频或截图。动作数据仍可能识别个人。调整或追踪后可再次保存新版本，只记录已提交的分析。训练授权以最新选择为准，未勾选会关闭后续训练使用。</p>
+        <label><input id="motionConsent" type="checkbox" autocomplete="off">我同意将本次动作和评分保存在私人档案中。</label>
+        <label><input id="motionTraining" type="checkbox" autocomplete="off">另行同意用此档案训练模型（可选，可撤回）。</label>
+        <button id="motionSave" type="button" class="maStrong" disabled>保存本次训练</button>
+      </div>
+      <div id="motionStatus" role="status" aria-live="polite"></div>
+      <div id="motionRecords"></div>
+      <section id="motionViewer" class="maSection" aria-label="已保存的动作回放" hidden>
+        <b id="motionTitle"></b>
+        <p class="maText">骨架回放 · 橙色为球，绿色为拍框，空心点为估算。缺失帧留空。</p>
+        <canvas id="motionCanvas" aria-label="动作骨架画面"></canvas>
+        <input id="motionSlider" type="range" aria-label="档案帧号" min="0" step="1" value="0">
+        <div class="maRow"><button id="motionPlay" type="button">播放</button><span id="motionFrame"></span></div>
+        <div id="motionCards"></div>
+      </section>
+    </div>
+  </section>
   <div class="card upload" id="uploadCard">
     <div class="steps">
       <div class="step"><b>1</b>侧面拍摄</div>
@@ -249,6 +303,7 @@
     <h3 style="margin:0 0 4px">历史记录</h3>
     <div class="sub" style="margin-bottom:4px">本地保存的最近 3 次，点开继续看（逐帧对比可离线拖动）</div>
     <div id="historyList"></div>
+    <button type="button" class="btn secondary" id="clearLocal">清空这台设备的历史</button>
   </div>
 
   <div class="spinner" id="spinner" role="status"><div id="elapsed" class="sub"></div>
@@ -402,6 +457,11 @@
       <div id="trainingTips" style="margin:12px 0;text-align:left;line-height:1.6" hidden></div>
       <div id="metrics"></div>
     </div>
+    <div id="keepLocal" hidden>
+      <p class="sub">可选保存在此浏览器，含关键帧图像、对比图和评分。最多保留三条，共用设备请勿保存。</p>
+      <button type="button" class="btn secondary" id="saveLocal">同意并保存本拍到此设备</button>
+      <p class="sub" id="localStatus" role="status"></p>
+    </div>
     <button class="btn secondary" id="againBtn">重新分析另一段</button>
   </div>
 </div>
@@ -445,7 +505,7 @@ function onPick(input){
 }
 camInput.onchange=()=>onPick(camInput);
 fileInput.onchange=()=>onPick(fileInput);
-$("#againBtn").onclick=()=>{releaseReplay();viewEpoch++;overviewBusy=false;clearDraft();session=null;overview.style.display="none";result.style.display="none";uploadCard.style.display="";
+$("#againBtn").onclick=()=>{releaseReplay();viewEpoch++;overviewBusy=false;clearDraft();session=null;motionSessionChanged();overview.style.display="none";result.style.display="none";uploadCard.style.display="";
   fileName.textContent="";analyzeBtn.style.display="none";chosen=null;
   camInput.value="";fileInput.value="";$("#normalSpeed").checked=false;
   renderHistory();                                   // 回首页时刷新历史(把刚做完的这次也显示出来)
@@ -453,9 +513,41 @@ $("#againBtn").onclick=()=>{releaseReplay();viewEpoch++;overviewBusy=false;clear
 
 $("#overviewAgain").onclick=()=>$("#againBtn").onclick();
 $("#backOverview").onclick=()=>showOverview();
+// Only local or HTTPS requests to these fixed endpoints receive the in-memory proof.
+let motionCanSave=false;
+const motionRequest=(()=>{
+  let proof="";
+  return (path,options)=>{
+    if(!["/api/analyze","/api/recompute","/api/shot","/api/racket","/api/motion/save"].includes(path))throw new Error("请求路径不支持");
+    if(path==="/api/analyze"&&window.motionLibraryEnabled===true&&!proof){
+      try{proof=Array.from(window.crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,"0")).join("");}
+      catch(e){proof="";}
+    }
+    if(path==="/api/analyze")motionCanSave=!!proof;
+    if(path==="/api/motion/save"&&!proof)throw new Error("此页面无法保存，请重新分析");
+    if(!proof)return fetch(path,options);
+    return fetch(path,{...options,mode:"same-origin",redirect:"error",headers:{...options.headers,"X-Motion-Proof":proof}});
+  };
+})();
+function motionSessionChanged(){window.dispatchEvent(new Event("motion-session"));}
+window.motionLibraryContext=()=>({
+  active:!!session?.token&&!session.restored,provable:motionCanSave,
+  busy:!!(hoopJob||overviewBusy||batchBusy||analyzeBtn.disabled),
+  draft:!!(applied&&draftDirty(readDraft())||session?.drafts?.size),
+  save:(body,options)=>{
+    if(!session?.token||session.restored)throw new Error("请先完成本次分析");
+    return motionRequest("/api/motion/save",{...options,body:JSON.stringify({...body,token:session.token})});
+  }
+});
 async function loadLimits(){
   try{
     const r=await fetch("/api/health"), d=await r.json();
+    if(!r.ok)return;
+    const secure=location.protocol==="https:";
+    window.motionLibraryEnabled=d.motion_library===true&&secure;
+    window.motionLegacyWrites=d.motion_library===false;
+    if(d.motion_library===true)$("#historyCard .sub").textContent="旧版保存在本机的记录，可能包含图像。仅供查看，与云端动作档案分开。";
+    if(window.motionLibraryEnabled)window.dispatchEvent(new Event("motion-library-ready"));
     const limit=(typeof d.max_duration_s==="number"&&d.max_duration_s>0)?`时长 ≤${d.max_duration_s} 秒`:(d.max_duration_s===0?"时长无固定限制（受资源约束）":"时长以服务端限制为准");
     const size=typeof d.max_upload_mb==="number"&&d.max_upload_mb>0?`、文件 ≤${d.max_upload_mb} MB`:"";
     const frames=Number.isFinite(d.max_frames)&&d.max_frames>0?`、最多 ${d.max_frames} 帧（高帧率需截短）`:"";
@@ -488,7 +580,7 @@ analyzeBtn.onclick=async()=>{
   try{
     const fd=new FormData();fd.append("video",chosen);fd.append("hand",handChoice);
     fd.append("summary_only","1");fd.append("view",$("#cameraView").value);fd.append("normal_speed",$("#normalSpeed").checked?"true":"false");
-    const r=await fetch("/api/analyze",{method:"POST",body:fd});
+    const r=await motionRequest("/api/analyze",{method:"POST",body:fd});
     const data=await r.json();
     if(!r.ok||!data.ok)throw new Error(data.detail||"分析失败，请重试");
     render(data);
@@ -505,6 +597,7 @@ function render(d){
   for(const sw of d.swings||[])sw.originalCut=[sw.swing_start,sw.end,sw.contact];
   session={token:d.token, thumbs:d.thumbs||{}, filmstrip:d.filmstrip||{},
            fps:d.fps||30, nFrames:d.n_frames||0, swings:d.swings||[], initial:d, shotCache:new Map(), drafts:new Map(), selected:null};
+  motionSessionChanged();
   if(session.swings.length>1||(!d.report&&session.swings.length)||(!session.swings.length&&session.token&&session.nFrames>1)){
     prepareReplay(d);
     showOverview();
@@ -674,7 +767,7 @@ hoopBtn.onclick=async()=>{
         fd.append("mode","track");fd.append("seg_lo",lo);fd.append("seg_hi",hi);
       }
       try{
-        const resp=await fetch("/api/racket",{method:"POST",body:fd,signal:job.controller.signal}), d=await resp.json();
+        const resp=await motionRequest("/api/racket",{method:"POST",body:fd,signal:job.controller.signal}), d=await resp.json();
         if(session!==own||hoopJob!==job)return;
         if(resp.status===404){job.expired=true;break;}
         if(!resp.ok||!Array.isArray(d.points)){job.failed++;continue;}
@@ -960,7 +1053,8 @@ $("#manualSubmit").onclick=async()=>{
   Object.values(manualFields).forEach(el=>el.disabled=true);
   try{
     const fd=new FormData();fd.append("token",own.token);fd.append("seg_lo",x.a);fd.append("seg_hi",x.b);fd.append("contact",x.c);
-    const r=await fetch("/api/recompute",{method:"POST",body:fd}),d=await r.json();
+    if(window.motionLibraryEnabled)fd.append("manual_slot",own.swings.length);
+    const r=await motionRequest("/api/recompute",{method:"POST",body:fd}),d=await r.json();
     if(session!==own||viewEpoch!==epoch)return;
     if(!r.ok||!d.ok||!d.report)throw new Error(d.detail||"未能生成此片段分析");
     if(d.token&&d.token!==own.token)throw new Error("结果会话不匹配");
@@ -983,7 +1077,8 @@ async function openShot(s,i){
   overviewBusy=true;overviewStatus.textContent=`正在分析第${i+1}拍…`;
   try{
     const fd=new FormData();fd.append("token",own.token);fd.append("seg_lo",s.swing_start);fd.append("seg_hi",s.end);fd.append("contact",s.contact_evidence&&!s.manual?-1:(Number.isInteger(s.contact)?s.contact:-1));if(!s.manual)fd.append("shot",Number.isInteger(s.i)?s.i:i);
-    const r=await fetch("/api/recompute",{method:"POST",body:fd}), d=await r.json();
+    else if(window.motionLibraryEnabled)fd.append("manual_slot",i);
+    const r=await motionRequest("/api/recompute",{method:"POST",body:fd}), d=await r.json();
     if(session!==own||viewEpoch!==epoch)return;
     if(!r.ok||!d.ok)throw new Error(d.detail||"分析失败");
     if(d.token&&d.token!==own.token)throw new Error("结果会话不匹配");
@@ -1179,7 +1274,8 @@ async function submitDraft(){
   try{
     const fd=new FormData();fd.append("token",own.token);fd.append("seg_lo",x.a);fd.append("seg_hi",x.b);fd.append("contact",x.c);
     const selectedShot=own.swings[own.selected];if(selectedShot?.contact_evidence&&!selectedShot.manual&&Number.isInteger(selectedShot.i))fd.append("shot",selectedShot.i);
-    const r=await fetch("/api/recompute",{method:"POST",body:fd}), d=await r.json();
+    else if(window.motionLibraryEnabled&&selectedShot?.manual)fd.append("manual_slot",own.selected);
+    const r=await motionRequest("/api/recompute",{method:"POST",body:fd}), d=await r.json();
     if(session!==own||viewEpoch!==epoch)return;
     if(!r.ok||!d.ok)throw new Error(d.detail||"重算失败，请重试");
     if(d.token&&d.token!==own.token)throw new Error("结果会话不匹配，请重试");
@@ -1601,14 +1697,16 @@ function paint(d){
         <div class="tip">${it.tip}</div>
       </div>`);
   });
-  lastResult=d; if(!_restoring) schedulePersist();   // 每次显示结果 → 写入本地历史(防刷新丢失)
+  lastResult=d;
+  $("#keepLocal").hidden=_restoring||window.motionLegacyWrites!==true;
+  $("#localStatus").textContent="";
 }
 
 // ── 本地历史: 最近 3 次分析存进 IndexedDB, 首页卡片点开可继续看(逐帧对比离线可拖) ──
 function _idbOpen(){
   return new Promise((res,rej)=>{
     const r=indexedDB.open("smarttennis",1);
-    r.onupgradeneeded=()=>r.result.createObjectStore("kv");
+    r.onupgradeneeded=()=>{if(window.motionLegacyWrites!==true){r.transaction.abort();return;}r.result.createObjectStore("kv");};
     r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error);
   });
 }
@@ -1619,15 +1717,30 @@ function _slim(d){
   const m=d.motion_estimate;
   const motion_estimate=m?.trace ? {...m,trace:{version:m.trace.version},
     items:m.items.map(it=>({...it,audit:it.audit&&{raw_count:it.audit.raw_count,span_frames:it.audit.span_frames,fill_ids:it.audit.fill_ids}}))}:m;
-  return {...d,motion_estimate,thumbs:undefined,filmstrip:undefined};
+  return {...d,motion_estimate,token:undefined,thumbs:undefined,filmstrip:undefined};
 }  // 丢掉需联网重算的滑杆预览, 省体积
 
-let _persistTimer=null;
-function schedulePersist(){ clearTimeout(_persistTimer); _persistTimer=setTimeout(persistCurrent, 600); }
-async function persistCurrent(){
-  if(!lastResult || !lastResult.token) return;
-  const d=lastResult;
-  const entry={ id:d.token, savedAt:Date.now(),
+$("#clearLocal").onclick=async()=>{
+  if(!window.confirm("清空此浏览器保存的训练历史和图像？"))return;
+  try{await _idbSet("history",[]);$("#historyList").replaceChildren();$("#historyCard").style.display="none";}
+  catch(e){$("#historyCard .sub").textContent="未清空，请在浏览器中删除本站数据。";}
+};
+$("#saveLocal").onclick=async()=>{
+  if(window.motionLegacyWrites!==true||!lastResult?.token||!session||session.restored)return;
+  const d=lastResult,button=$("#saveLocal");
+  if(button.disabled)return;
+  button.disabled=true;
+  try{
+    await persistCurrent(d,session);
+    if(d===lastResult)$("#localStatus").textContent="已保存在此设备。";
+  }catch(e){if(d===lastResult)$("#localStatus").textContent="本机存储不可用或空间不足，未保存。";}
+  finally{button.disabled=false;}
+};
+async function persistCurrent(d,own){
+  const key=String(own.selected??0);
+  own.localIds??=new Map();
+  if(!own.localIds.has(key))own.localIds.set(key,Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,"0")).join(""));
+  const entry={ id:own.localIds.get(key), savedAt:Date.now(),
     score:shownReferenceScore(d), contact:d.contact, label:d.score_state?"正手参考":"正手",
     thumb:d.user_contact||d.djokovic_contact||null, d:_slim(d),
     djoko_b64:_djokoB64||null, djoko_contact_b64:_djokoContactB64||null };
@@ -1637,7 +1750,7 @@ async function persistCurrent(){
     if(i>=0){ entry.djoko_b64=hist[i].djoko_b64||entry.djoko_b64; entry.djoko_contact_b64=hist[i].djoko_contact_b64||entry.djoko_contact_b64; hist[i]=entry; }
     else hist.unshift(entry);
     await _idbSet("history", hist.slice(0,3));
-  }catch(e){ return; }                               // 隐私模式/配额满 → 忽略, 不影响主流程
+  }catch(e){ throw e; }
   upgradeDjoko(entry.id);                             // 再异步把德约21帧升级成base64(离线拖动用, 尽力而为)
 }
 async function upgradeDjoko(id){
@@ -1690,6 +1803,7 @@ async function openHistory(id){
     _djokoB64=e.djoko_b64||_djokoB64; _djokoContactB64=e.djoko_contact_b64||_djokoContactB64;
     viewEpoch++;overviewBusy=false;clearDraft();overview.style.display="none";detailNav.style.display="none";
     session={token:d.token, thumbs:{}, filmstrip:{}, fps:d.fps||30, nFrames:d.n_frames||0, swings:d.swings||[], restored:true};
+    motionSessionChanged();
     _restoring=true; setupSegments(d); setContactSlider(d); paint(d); _restoring=false;  // 恢复≠新分析, 别回存
     $("#restoredNote").style.display="";
     uploadCard.style.display="none"; $("#historyCard").style.display="none"; result.style.display="block";
@@ -1699,5 +1813,6 @@ async function openHistory(id){
 renderHistory();
 loadLimits();
 </script>
+<script src="/motion-library.js?v=1"></script>
 </body>
 </html>

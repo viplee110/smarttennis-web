@@ -9,3 +9,11 @@ venv
 .claude
 _*.png
 _*.json
+
+# Keep private motion volumes, credentials and backups outside build/repository.
+**/motion_data/
+**/motion_backups/
+**/*.sqlite*
+**/*.db*
+**/*.motion-auth
+**/*.motion-key
