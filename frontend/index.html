@@ -563,6 +563,24 @@ function updateHoopChoices(){
   hoopScope.options[0].textContent=sw.length?"当前拍 · 第 "+(session.hoopTarget+1)+" 拍":"当前拍";
   const hasAuto=sw.some(s=>!s.manual);
   hoopScope.options[1].disabled=hoopScope.options[3].disabled=!hasAuto;
+  if(!hoopJob&&session.hoops?.size)refreshHoopSeek(session);
+}
+function refreshHoopSeek(own){
+  const target=own.hoopTarget,sw=own.swings[target];
+  const focus=sw?.contact??frameAt(replayVideo.currentTime||0);
+  let best=null;
+  for(const [frame,p] of own.hoops){
+    if(p.source==="estimate")continue;
+    if(sw&&(frame<sw.swing_start||frame>sw.end||(p.group!==-1&&p.group!==target)))continue;
+    if(best===null||Math.abs(frame-focus)<Math.abs(best-focus))best=frame;
+  }
+  hoopSeek.hidden=best===null;
+  hoopSeek.onclick=best===null?null:()=>{
+    if(session!==own||own.hoopTarget!==target||hoopJob)return;
+    stopReplay();replayVideo.currentTime=frameTime(best);selectReplayMode(true);
+  };
+  if(own.hoopSummary)hoopMsg.textContent=own.hoopSummary+
+    (sw&&best===null?" 当前拍暂无可定位的拍框。":"");
 }
 function resetHoopControls(){
   hoopBtn.disabled=hoopScope.disabled=false;
@@ -601,23 +619,19 @@ function hoopPlan(scope,own){
   return plan;
 }
 function finishHoops(job,stopped=false){
-  const {own,failed,label,focus,done,plan}=job;
+  const {own,failed,label,done,plan}=job;
   resetHoopControls();
-  let best=null,estimated=0,grips=0;
-  for(const [frame,p] of own.hoops){
+  let estimated=0,grips=0;
+  for(const p of own.hoops.values()){
     if(p.grip)grips++;
-    if(p.source==="estimate"){estimated++;continue;}
-    if(best===null||Math.abs(frame-focus)<Math.abs(best-focus))best=frame;
+    if(p.source==="estimate")estimated++;
   }
-  hoopSeek.hidden=best===null;
-  hoopSeek.onclick=()=>{
-    if(session!==own||best===null||hoopJob)return;
-    stopReplay();replayVideo.currentTime=frameTime(best);selectReplayMode(true);
-  };
   const n=own.hoops.size;
   hoopMsg.textContent=label+" · "+(stopped?"已停止后续扫描（"+done+"/"+plan.length+" 段） · ":"")+
     (n?"拍框 "+n+"/"+job.frames+" 帧，含估算 "+estimated+" 帧。握持端推断 "+grips+" 帧。":"没有可显示的拍框。")+
     (job.expired?"会话已过期，请重新上传。":job.reason|| (failed?"有 "+failed+" 段扫描失败，可重试。":""));
+  own.hoopSummary=hoopMsg.textContent;
+  refreshHoopSeek(own);
   drawReplay();
 }
 $("#racketReplay").onclick=()=>{
@@ -625,6 +639,7 @@ $("#racketReplay").onclick=()=>{
   const sw=session.swings[session.selected];
   if(!sw)return;
   session.hoopTarget=session.selected;
+  updateHoopChoices();
   hoopScope.value="current";
   hoopScope.onchange();
   showOverview();
@@ -640,9 +655,8 @@ hoopBtn.onclick=async()=>{
   if(!plan.length){hoopMsg.textContent="请选择可回放的片段。";return;}
   const requested=new Set();
   for(const {lo,hi} of plan)for(let i=lo;i<=hi;i++)requested.add(i);
-  const focus=own.swings[own.hoopTarget]?.contact??frameAt(replayVideo.currentTime||0);
   const label=hoopScope.selectedOptions[0].textContent;
-  const job=hoopJob={own,scope,plan,focus,label,frames:requested.size,controller:new AbortController(),failed:0,done:0};
+  const job=hoopJob={own,scope,plan,label,frames:requested.size,controller:new AbortController(),failed:0,done:0};
   own.hoops.clear();
   hoopBtn.disabled=hoopScope.disabled=hoopSeek.hidden=true;
   $("#hoopStop").hidden=false;
